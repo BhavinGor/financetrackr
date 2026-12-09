@@ -6,13 +6,58 @@ never reach the browser.
 """
 import json
 import os
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, g, request, jsonify
 from utils.logger import setup_logger
 from config import Config
+from llm.chat import chat
 
 logger = setup_logger(__name__)
 
 ai_bp = Blueprint('ai', __name__)
+
+
+def _summarise(transactions) -> str:
+    """Totals computed here so the model quotes figures instead of doing sums.
+
+    Besides overall totals it gives the date range, per-year and last-six-month totals, so
+    questions about a particular year or month can be answered from facts, not guessed.
+    """
+    income = expense = 0.0
+    by_category: dict = {}
+    by_period: dict = {}  # 'YYYY' and 'YYYY-MM' -> [income, expense]
+    dates = []
+    for t in transactions:
+        try:
+            amount = float(t.get('amount') or 0)
+        except (TypeError, ValueError):
+            continue
+        is_income = str(t.get('type', '')).lower() == 'income'
+        date = str(t.get('date') or '')[:10]
+        if len(date) >= 7:
+            dates.append(date)
+            for key in (date[:4], date[:7]):
+                by_period.setdefault(key, [0.0, 0.0])[0 if is_income else 1] += amount
+        if is_income:
+            income += amount
+        else:
+            expense += amount
+            cat = str(t.get('category') or 'Other')
+            by_category[cat] = by_category.get(cat, 0.0) + amount
+    lines = []
+    if dates:
+        lines.append(f'- Transactions cover {min(dates)} to {max(dates)} ({len(dates)} transactions)')
+    lines += [f'- Total income: ₹{income:,.2f}', f'- Total expenses: ₹{expense:,.2f}']
+    if income > 0:
+        lines.append(f'- Expenses as a share of income: {expense / income * 100:.1f}%')
+    for cat, amt in sorted(by_category.items(), key=lambda kv: -kv[1])[:8]:
+        lines.append(f'- Spent on {cat}: ₹{amt:,.2f}')
+    years = sorted(k for k in by_period if len(k) == 4)
+    if len(years) > 1:
+        for y in years:
+            lines.append(f'- Year {y}: income ₹{by_period[y][0]:,.2f}, expenses ₹{by_period[y][1]:,.2f}')
+    for m in sorted(k for k in by_period if len(k) == 7)[-6:]:
+        lines.append(f'- Month {m}: income ₹{by_period[m][0]:,.2f}, expenses ₹{by_period[m][1]:,.2f}')
+    return '\n'.join(lines)
 
 
 @ai_bp.route('/insights', methods=['POST'])
@@ -28,13 +73,14 @@ def get_insights():
         if not data:
             return jsonify({'error': 'Request body required'}), 400
 
-        user_id = data.get('user_id', '').strip()
+        user_id = g.user_id
         if not user_id:
             return jsonify({'error': 'Authentication required'}), 401
 
         transactions = data.get('transactions', [])
         balance = data.get('balance', 0)
-        provider = data.get('provider', 'bedrock')
+        provider = data.get('provider', 'auto')
+        question = (data.get('question') or '').strip()[:500]
 
         recent_tx = transactions[:15]
         recent_str = '\n'.join(
@@ -42,8 +88,13 @@ def get_insights():
             for t in recent_tx
         )
 
+        summary = _summarise(transactions)
+
         prompt = f"""You are a financial advisor for the "FinanceTrackr" app tailored for an Indian user context.
 Current Total Balance: ₹{balance}
+
+Totals across all {len(transactions)} transactions (already calculated, use these figures as they are):
+{summary}
 
 Here are the recent transactions:
 {recent_str}
@@ -52,13 +103,36 @@ Please provide a concise, 3-point financial insight or advice summary based on t
 Focus on spending habits, potential savings, or budget alerts.
 Keep the tone professional yet encouraging.
 Format as a markdown list."""
+        if question:
+            prompt = prompt.replace(
+                'Please provide a concise, 3-point financial insight or advice summary based on this data.',
+                f'Answer this question from the user using only the data above: {question}',
+            ).replace('Format as a markdown list.', 'Keep it short; use a markdown list only if it helps.')
 
-        if provider == 'bedrock':
-            return _call_bedrock(prompt, max_tokens=500, temperature=0.7)
-        elif provider == 'gemini':
+        # 'auto' (and the old 'bedrock') try the free hosted models first, then Bedrock.
+        orders = {
+            'auto': ['groq', 'openrouter', 'bedrock'],
+            'bedrock': ['groq', 'openrouter', 'bedrock'],
+            'groq': ['groq', 'openrouter'],
+            'openrouter': ['openrouter', 'groq'],
+        }
+        if provider == 'gemini':
             return _call_gemini(prompt, max_tokens=500, temperature=0.7)
-        else:
+        if provider not in orders:
             return jsonify({'error': f'Unsupported provider: {provider}'}), 400
+
+        def bedrock(system, text, max_tokens, temperature):
+            return _call_bedrock_text(text, max_tokens, temperature), 'bedrock'
+
+        try:
+            text, used = chat(
+                'You are a careful financial assistant for an Indian user.', prompt,
+                orders[provider], max_tokens=500, temperature=0.7, extra={'bedrock': bedrock},
+            )
+        except RuntimeError as exc:
+            logger.error(f'All insight providers failed: {exc}')
+            return jsonify({'error': 'No AI provider could answer right now.'}), 502
+        return jsonify({'insights': text, 'model': used})
 
     except Exception as e:
         logger.exception('Error in /api/ai/insights')
@@ -78,7 +152,7 @@ def extract_transactions():
         if not data:
             return jsonify({'error': 'Request body required'}), 400
 
-        user_id = data.get('user_id', '').strip()
+        user_id = g.user_id
         if not user_id:
             return jsonify({'error': 'Authentication required'}), 401
 
@@ -144,6 +218,10 @@ Rules:
     except Exception as e:
         logger.exception('Error in /api/ai/extract')
         return jsonify({'error': str(e)}), 500
+
+
+def _call_bedrock_text(prompt: str, max_tokens: int = 500, temperature: float = 0.7) -> str:
+    return _call_bedrock_raw(prompt, max_tokens, temperature)
 
 
 def _call_bedrock(prompt: str, max_tokens: int = 500, temperature: float = 0.7):

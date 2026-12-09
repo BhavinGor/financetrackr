@@ -23,13 +23,11 @@ if not logger.handlers:
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
-# Ordered by capability / token limits; all verified free-tier as of 2026-06
+# Ordered by capability / token limits; answered a live test on 2026-10-27; re-check with GET /openai/v1/models
 GROQ_MODELS = [
-    "llama-3.3-70b-versatile",
-    "meta-llama/llama-4-scout-17b-16e-instruct",
-    "qwen/qwen3-32b",
     "openai/gpt-oss-120b",
-    "llama-3.1-8b-instant",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
 ]
 
 

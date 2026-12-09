@@ -465,3 +465,25 @@ JSON_PROVIDER=bedrock   # or your previous provider
 ```
 
 Then restart the backend.
+
+## Authentication (Supabase + Google)
+
+Sign-in is handled by Supabase Auth. The backend never trusts a user id from the
+client: every `/api/*` request needs `Authorization: Bearer <access token>`, which
+is verified (via `SUPABASE_JWT_SECRET` if set, otherwise by asking Supabase) and
+the user id is taken from the token.
+
+1. `.env.local` needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (used by the
+   frontend and, as a fallback, by the backend). Optionally set `SUPABASE_JWT_SECRET`
+   (Project Settings, API) to verify tokens locally without a network call.
+2. Enable Google: Supabase dashboard, Authentication, Providers, Google. Create an
+   OAuth client in Google Cloud Console (Web application) with the authorised
+   redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`, then paste its
+   client id and secret into Supabase.
+3. Authentication, URL Configuration: set Site URL to your app origin
+   (`http://localhost:5173` in development) and add it to Redirect URLs.
+4. Email sign-ups require confirming the address (Supabase default).
+
+Data created before real sign-in is claimed automatically: when a user with a
+verified email signs in and an older row has the same email, its data moves to the
+authenticated id.

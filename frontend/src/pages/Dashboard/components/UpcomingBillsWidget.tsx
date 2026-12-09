@@ -1,47 +1,32 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '../../../components/ui/Card';
-import { Calendar, CheckCircle2 } from 'lucide-react';
 
-// Mock data removed. In a real application, this would calculate upcoming recurring transactions 
-// or bills based on historical patterns.
-const UPCOMING_BILLS: any[] = [];
+// Recurring bills are not detected yet; the frame stays so the space is honest.
+const UPCOMING_BILLS: { id: string; name: string; date: string; amount: number; status: 'due' | 'upcoming' }[] = [];
 
 export const UpcomingBillsWidget = () => {
     return (
-        <Card className="shadow-sm h-full">
+        <Card className="h-full">
             <CardHeader>
-                <CardTitle>Upcoming Bills</CardTitle>
+                <CardTitle>Upcoming bills</CardTitle>
             </CardHeader>
             <CardContent>
                 {UPCOMING_BILLS.length > 0 ? (
-                    <div className="space-y-4">
+                    <ul className="divide-y divide-[var(--line)]">
                         {UPCOMING_BILLS.map((bill) => (
-                            <div key={bill.id} className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
-                                <div className={`
-                  w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0
-                  ${bill.status === 'due' ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'}
-                `}>
-                                    <Calendar size={18} />
+                            <li key={bill.id} className="flex items-center justify-between gap-3 py-3 first:pt-0">
+                                <div className="min-w-0">
+                                    <p className="text-sm truncate">{bill.name}</p>
+                                    <p className={`text-[13px] ${bill.status === 'due' ? 'text-[var(--negative)]' : 'text-[var(--muted)]'}`}>{bill.date}</p>
                                 </div>
-                                <div className="flex-1 min-w-0">
-                                    <h4 className="text-sm font-semibold text-slate-900 truncate">{bill.name}</h4>
-                                    <p className={`text-xs font-medium ${bill.status === 'due' ? 'text-red-500' : 'text-slate-500'}`}>
-                                        {bill.date}
-                                    </p>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-sm font-bold text-slate-900">₹{bill.amount}</p>
-                                </div>
-                            </div>
+                                <p className="text-sm tabular-nums">₹{bill.amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 ) : (
-                    <div className="flex flex-col items-center justify-center h-40 text-center">
-                        <div className="w-12 h-12 bg-green-50 text-green-500 rounded-full flex items-center justify-center mb-3">
-                            <CheckCircle2 size={24} />
-                        </div>
-                        <p className="text-slate-800 font-medium">No bills due</p>
-                        <p className="text-slate-400 text-xs mt-1">Upcoming bills and subscriptions will appear here.</p>
+                    <div className="py-4">
+                        <p className="text-sm">Nothing due</p>
+                        <p className="text-[13px] text-[var(--muted)] mt-1">Bills and subscriptions will be listed here, with the date each falls due.</p>
                     </div>
                 )}
             </CardContent>

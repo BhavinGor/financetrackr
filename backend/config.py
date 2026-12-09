@@ -33,7 +33,6 @@ class Config:
     # Flask Configuration
     DEBUG = os.getenv('FLASK_DEBUG', 'True') == 'True'
     PORT = int(os.getenv('FLASK_PORT', 5000))
-    SQLITE_DB_PATH = os.getenv('SQLITE_DB_PATH', os.path.join(os.path.dirname(__file__), 'data', 'financetrackr.db'))
     
     # AWS Bedrock Configuration
     AWS_ACCESS_KEY_ID = os.getenv('VITE_AWS_ACCESS_KEY_ID')

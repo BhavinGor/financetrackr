@@ -2,36 +2,110 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * FinanceTrackr design tokens.
+ * The chrome is ink and ground; the one hue (--data) goes on the data that
+ * matters; lime is the brand mark and the dark-room accent, never a fill.
+ */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --ground: #f2f4f7;
+    --surface: #ffffff;
+    --raised: #eceff3;
+    --line: #e3e6eb;
+    --control: #d3d7de;
+    --text: #0f1115;
+    --muted: #646b78;
+    --ink: #141414;
+    --data: #1c7c54;
+    --data-soft: #e4f3ea;
+    --positive: #1f7a3d;
+    --negative: #c4242a;
+    --lime: #dafa9c;
+    --soot: #0f0f0f;
+
+    --background: 216 25% 96%;
+    --foreground: 222 16% 7%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 222 16% 7%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
+    --popover-foreground: 222 16% 7%;
+    --primary: 0 0% 8%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 216 22% 93%;
+    --secondary-foreground: 222 16% 7%;
+    --muted-hsl: 216 22% 93%;
+    --muted-foreground: 219 8% 42%;
+    --accent: 216 22% 93%;
+    --accent-foreground: 222 16% 7%;
+    --destructive: 358 69% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 16% 90%;
+    --input: 216 14% 84%;
+    --ring: 0 0% 8%;
     --radius: 0.5rem;
   }
 }
 
 @layer base {
-  * {
-    @apply border-border;
-  }
+  * { @apply border-border; }
+
+  html { scroll-behavior: smooth; }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-ground text-foreground font-sans antialiased;
+    font-feature-settings: 'tnum' 1, 'cv11' 1;
   }
+
+  ::selection { background: var(--lime); color: var(--soot); }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #c5cad3; border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: #9aa1ae; background-clip: content-box; border: 2px solid transparent; }
+}
+
+@layer components {
+  .focus-ring {
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-white;
+  }
+  .card-hover { @apply transition-colors duration-200 hover:bg-slate-50; }
+  .skeleton { @apply animate-pulse bg-slate-200 rounded; }
+
+  /* page title used by every app screen */
+  .page-title { @apply font-display font-normal text-[26px] md:text-[32px] leading-[1.1] tracking-[-0.015em] text-[var(--text)]; }
+  .page-sub { @apply text-sm text-[var(--muted)] mt-1.5; }
+  /* money and counts */
+  .figure { @apply font-display font-normal tracking-[-0.01em] tabular-nums; }
+}
+
+@layer utilities {
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .transition-smooth { @apply transition-all duration-300 ease-in-out; }
+}
+
+/* entrance helpers used across the app */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+
+.animate-in { animation: rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.slide-in-from-top-4 { animation: rise 0.3s ease-out both; }
+.slide-in-from-bottom-4 { animation: rise 0.3s ease-out both; }
+.scale-in-95 { animation: pop 0.2s ease-out both; }
+.animate-scale-in { animation: pop 0.25s ease-out both; }
+
+/* children of a stagger container rise one after another */
+.stagger > * { animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 70ms; }
+.stagger > *:nth-child(3) { animation-delay: 140ms; }
+.stagger > *:nth-child(4) { animation-delay: 210ms; }
+.stagger > *:nth-child(5) { animation-delay: 280ms; }
+.stagger > *:nth-child(6) { animation-delay: 350ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

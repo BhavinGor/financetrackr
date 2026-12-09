@@ -6,6 +6,7 @@ import {
   updateAccountInDb,
   deleteAccountFromDb,
 } from '../services/supabase/database';
+import { useTransactionStore } from './transactionStore';
 
 interface AccountState {
   accounts: Account[];
@@ -49,6 +50,10 @@ export const useAccountStore = create<AccountState>((set) => ({
 
   deleteAccount: async (id: string) => {
     set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) }));
+    // The server removes the account's transactions with it; mirror that here so
+    // lists and totals do not keep showing them until the next reload.
+    useTransactionStore.setState((s) => ({ transactions: s.transactions.filter((t) => t.accountId !== id) }));
     await deleteAccountFromDb(id);
+    await useTransactionStore.getState().load();
   },
 }));

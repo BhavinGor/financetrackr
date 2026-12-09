@@ -1,10 +1,34 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { supabase } from '../../services/supabase/client';
-import { User, Settings as SettingsIcon, Shield, Bell } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
+
+const Row = ({ title, description, children, muted = false }: { title: string; description: string; children: React.ReactNode; muted?: boolean }) => (
+    <section className="grid grid-cols-1 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)] gap-4 md:gap-10">
+        <div>
+            <div className="flex items-center gap-2">
+                <h2 className="text-base font-medium text-[var(--text)]">{title}</h2>
+                {muted && <Badge variant="secondary" size="sm">Coming soon</Badge>}
+            </div>
+            <p className="text-sm text-muted-foreground mt-1">{description}</p>
+        </div>
+        <div className="bg-white rounded-lg border border-[var(--line)] p-5 md:p-6 space-y-4">
+            {children}
+        </div>
+    </section>
+);
+
+const Toggle = ({ on, label }: { on: boolean; label: string }) => (
+    <div className="flex items-center justify-between">
+        <span className="text-sm text-[var(--text)]">{label}</span>
+        <div role="switch" aria-checked={on} aria-label={label} aria-disabled="true"
+            className={`h-4 w-7 rounded-full relative ${on ? 'bg-[var(--ink)]' : 'bg-[var(--control)]'}`}>
+            <div className={`h-3 w-3 bg-white rounded-full absolute top-0.5 ${on ? 'right-0.5' : 'left-0.5'}`} />
+        </div>
+    </div>
+);
+
 
 export const SettingsPage = () => {
     const [user, setUser] = useState<any>(null);
@@ -47,6 +71,10 @@ export const SettingsPage = () => {
 
     const handleUpdatePassword = async () => {
         if (!password) return;
+        if (password.length < 6) {
+            setMessage({ type: 'error', text: 'Use at least 6 characters for the password.' });
+            return;
+        }
         setLoading(true);
         setMessage(null);
         try {
@@ -65,109 +93,60 @@ export const SettingsPage = () => {
     };
 
     return (
-        <div className="space-y-8 animate-in fade-in max-w-4xl mx-auto pb-10">
+        <div className="space-y-10 animate-in max-w-4xl mx-auto pb-10">
             <div>
-                <h1 className="text-3xl font-bold text-slate-900">Settings</h1>
-                <p className="text-slate-500 mt-1">Manage your account and preferences.</p>
+                <h1 className="page-title">Settings</h1>
+                <p className="page-sub">Manage your account and preferences.</p>
             </div>
 
             {message && (
-                <div className={`p-4 rounded-lg ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                <div role="status" className={`p-4 rounded-lg text-sm ${message.type === 'success' ? 'bg-[var(--data-soft)] text-[var(--positive)]' : 'bg-[#fdecea] text-[var(--negative)]'}`}>
                     {message.text}
                 </div>
             )}
 
-            <div className="grid grid-cols-1 gap-8">
-                {/* Profile Section */}
-                <Card>
-                    <CardHeader>
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                                <User size={20} />
-                            </div>
-                            <div>
-                                <CardTitle>Profile Information</CardTitle>
-                                <p className="text-sm text-slate-500">Update your account details and public profile.</p>
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <Input
-                            label="Email Address"
-                            value={email}
-                            disabled
-                            placeholder="your@email.com"
-                        />
-                        <Input
-                            label="Full Name"
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            placeholder="John Doe"
-                        />
-                        <div className="flex justify-end pt-2">
-                            <Button variant="primary" onClick={handleUpdateProfile} isLoading={loading}>
-                                Save Changes
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
+            <div className="space-y-10 stagger">
+                <Row title="Profile" description="Update your account details.">
+                    <Input
+                        label="Email address"
+                        value={email}
+                        disabled
+                        placeholder="your@email.com"
+                    />
+                    <Input
+                        label="Full name"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="John Doe"
+                    />
+                    <div className="flex justify-end pt-2">
+                        <Button variant="primary" onClick={handleUpdateProfile} isLoading={loading}>
+                            Save changes
+                        </Button>
+                    </div>
+                </Row>
 
-                {/* Security Section */}
-                <Card>
-                    <CardHeader>
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
-                                <Shield size={20} />
-                            </div>
-                            <div>
-                                <CardTitle>Security</CardTitle>
-                                <p className="text-sm text-slate-500">Manage your password and security settings.</p>
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <Input
-                            label="New Password"
-                            type="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="••••••••"
-                        />
-                        <div className="flex justify-end pt-2">
-                            <Button variant="secondary" onClick={handleUpdatePassword} isLoading={loading} disabled={!password}>
-                                Update Password
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
+                <Row title="Security" description="Manage your password.">
+                    <Input
+                        label="New password"
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                    />
+                    <div className="flex justify-end pt-2">
+                        <Button variant="secondary" onClick={handleUpdatePassword} isLoading={loading} disabled={!password}>
+                            Update password
+                        </Button>
+                    </div>
+                </Row>
 
-                {/* Preferences Section */}
-                <Card className="opacity-75">
-                    <CardHeader>
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-orange-50 text-orange-600 rounded-lg">
-                                <Bell size={20} />
-                            </div>
-                            <div>
-                                <CardTitle>Preferences</CardTitle>
-                                <p className="text-sm text-slate-500">Customize your application experience.</p>
-                            </div>
-                            <Badge variant="warning" className="ml-auto">Coming Soon</Badge>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-4 pointer-events-none grayscale-[0.5]">
-                            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
-                                <span className="font-medium text-slate-700">Dark Mode</span>
-                                <div className="h-6 w-11 bg-slate-200 rounded-full relative"><div className="h-4 w-4 bg-white rounded-full absolute left-1 top-1 shadow-sm" /></div>
-                            </div>
-                            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
-                                <span className="font-medium text-slate-700">Email Notifications</span>
-                                <div className="h-6 w-11 bg-primary-200 rounded-full relative"><div className="h-4 w-4 bg-white rounded-full absolute right-1 top-1 shadow-sm" /></div>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                <Row title="Preferences" description="Customise your application experience." muted>
+                    <div className="space-y-4 pointer-events-none opacity-60">
+                        <Toggle on={false} label="Dark mode" />
+                        <Toggle on={true} label="Email notifications" />
+                    </div>
+                </Row>
             </div>
         </div>
     );

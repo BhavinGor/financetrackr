@@ -1,5 +1,4 @@
 import React from 'react';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { Card, CardHeader, CardTitle, CardContent } from '../../../components/ui/Card';
 
 interface CategoryBreakdownProps {
@@ -8,44 +7,43 @@ interface CategoryBreakdownProps {
     totalExpense: number;
 }
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1'];
+export const CategoryBreakdown = ({ data, title = 'Where it went', totalExpense }: CategoryBreakdownProps) => {
+    const top = data.slice(0, 6);
+    const rest = data.slice(6).reduce((s, d) => s + d.value, 0);
+    const rows = rest > 0 ? [...top, { name: 'Everything else', value: rest }] : top;
+    const max = rows[0]?.value || 1;
 
-export const CategoryBreakdown = ({ data, title = "Spending Breakdown", totalExpense }: CategoryBreakdownProps) => {
     return (
-        <Card className="h-full flex flex-col shadow-sm">
+        <Card className="h-full flex flex-col">
             <CardHeader>
                 <CardTitle>{title}</CardTitle>
             </CardHeader>
-            <CardContent className="flex-1 min-h-[300px] relative">
-                <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                        <Pie
-                            data={data}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={70}
-                            outerRadius={90}
-                            paddingAngle={4}
-                            dataKey="value"
-                            cornerRadius={6}
-                        >
-                            {data.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} stroke="transparent" />
-                            ))}
-                        </Pie>
-                        <Tooltip
-                            contentStyle={{ backgroundColor: '#fff', borderRadius: '12px', border: 'none', boxShadow: '0 4px 20px -5px rgba(0,0,0,0.1)' }}
-                            formatter={(value: number) => `₹${value.toLocaleString()}`}
-                        />
-                        <Legend verticalAlign="bottom" height={36} iconType="circle" />
-                    </PieChart>
-                </ResponsiveContainer>
+            <CardContent className="flex-1">
+                <p className="figure text-[34px] leading-[1.15]">₹{totalExpense.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p>
+                <p className="text-[13px] text-[var(--muted)] mt-1">spent across {data.length} {data.length === 1 ? 'category' : 'categories'}</p>
 
-                {/* Center Text */}
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[calc(50%+1rem)] text-center pointer-events-none">
-                    <p className="text-xs text-slate-400 font-medium uppercase tracking-wide">Total</p>
-                    <p className="text-xl font-bold text-slate-800">₹{(totalExpense / 1000).toFixed(1)}k</p>
-                </div>
+                {rows.length === 0 ? (
+                    <p className="mt-8 text-sm text-[var(--muted)]">Nothing spent in this period.</p>
+                ) : (
+                    <ul className="mt-6 space-y-4">
+                        {rows.map((r, i) => (
+                            <li key={r.name}>
+                                <div className="flex items-baseline justify-between gap-3 text-sm">
+                                    <span className="truncate">{r.name}</span>
+                                    <span className="tabular-nums text-[var(--muted)] flex-shrink-0">
+                                        <span className="text-[var(--text)]">₹{r.value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span> · {Math.round((r.value / (totalExpense || 1)) * 100)}%
+                                    </span>
+                                </div>
+                                <div className="mt-1.5 h-1.5 rounded-full bg-[var(--raised)] overflow-hidden">
+                                    <div
+                                        className={`h-full rounded-full transition-[width] duration-700 ease-out ${i === 0 ? 'bg-[var(--data)]' : 'bg-[#aab1bd]'}`}
+                                        style={{ width: `${(r.value / max) * 100}%` }}
+                                    />
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </CardContent>
         </Card>
     );

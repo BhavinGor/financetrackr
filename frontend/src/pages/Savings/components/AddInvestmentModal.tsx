@@ -41,10 +41,10 @@ export const AddInvestmentModal = ({ isOpen, onClose, onSave }: AddInvestmentMod
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Add New Investment / Goal">
+        <Modal isOpen={isOpen} onClose={onClose} title="Add investment or goal">
             <div className="space-y-4">
                 <Input
-                    label="Investment Name"
+                    label="Investment name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Nifty 50 Index Fund"
@@ -62,7 +62,7 @@ export const AddInvestmentModal = ({ isOpen, onClose, onSave }: AddInvestmentMod
                     <option value="Savings Goal">Savings Goal</option>
                 </Select>
                 <Input
-                    label="Target Amount (Optional)"
+                    label="Target amount (optional)"
                     type="number"
                     value={targetAmount}
                     onChange={(e) => setTargetAmount(e.target.value)}
@@ -76,7 +76,7 @@ export const AddInvestmentModal = ({ isOpen, onClose, onSave }: AddInvestmentMod
                         isLoading={isSubmitting}
                         disabled={!name}
                     >
-                        Create Investment
+                        Create investment
                     </Button>
                 </div>
             </div>

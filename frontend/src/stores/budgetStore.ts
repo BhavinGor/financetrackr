@@ -2,8 +2,9 @@ import { create } from 'zustand';
 import { Budget } from '../types';
 import { fetchBudgets, saveBudgetsToDb } from '../services/supabase/database';
 import { Transaction, TransactionType } from '../types';
+import { useTransactionStore } from './transactionStore';
 
-const calculateBudgetSpent = (category: string, transactions: Transaction[]): number => {
+export const calculateBudgetSpent = (category: string, transactions: Transaction[]): number => {
   const now = new Date();
   const currentMonth = now.getMonth();
   const currentYear = now.getFullYear();
@@ -25,6 +26,7 @@ interface BudgetState {
   loading: boolean;
   load: (transactions: Transaction[]) => Promise<void>;
   saveBudgets: (budgets: Budget[]) => Promise<void>;
+  refreshSpent: (transactions: Transaction[]) => void;
 }
 
 export const useBudgetStore = create<BudgetState>((set) => ({
@@ -46,7 +48,16 @@ export const useBudgetStore = create<BudgetState>((set) => ({
   },
 
   saveBudgets: async (budgets: Budget[]) => {
-    set({ budgets });
+    const transactions = useTransactionStore.getState().transactions;
+    set({
+      budgets: budgets.map((b) => ({ ...b, spent: calculateBudgetSpent(b.category as string, transactions) })),
+    });
     await saveBudgetsToDb(budgets);
+  },
+
+  refreshSpent: (transactions: Transaction[]) => {
+    set((s) => ({
+      budgets: s.budgets.map((b) => ({ ...b, spent: calculateBudgetSpent(b.category as string, transactions) })),
+    }));
   },
 }));

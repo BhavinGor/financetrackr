@@ -95,9 +95,9 @@ export const AddTransactionModal = ({
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Add New Transaction">
+        <Modal isOpen={isOpen} onClose={onClose} title="Add transaction">
             <div className="space-y-4">
-                <div className="flex gap-4">
+                <div className="flex flex-col sm:flex-row gap-4">
                     <div className="flex-1">
                         <Select
                             label="Type"
@@ -124,7 +124,7 @@ export const AddTransactionModal = ({
                     value={formData.amount || ''}
                     onChange={(e) => setFormData({ ...formData, amount: parseFloat(e.target.value) })}
                     placeholder="0.00"
-                    leftIcon={<span className="text-slate-500 font-bold">₹</span>}
+                    leftIcon={<span className="text-[var(--muted)]">₹</span>}
                 />
 
                 <Input
@@ -134,22 +134,22 @@ export const AddTransactionModal = ({
                     placeholder="What was this for?"
                 />
 
-                <div className="flex gap-4">
+                <div className="flex flex-col sm:flex-row gap-4">
                     <div className="flex-1">
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Category</label>
+                        <label className="block text-sm font-medium text-[var(--text)] mb-1.5">Category</label>
                         {isAddingCategory ? (
                             <div className="flex gap-2">
                                 <Input
                                     value={newCategoryName}
                                     onChange={(e) => setNewCategoryName(e.target.value)}
-                                    placeholder="New Category Name"
+                                    placeholder="New category name"
                                     className="bg-white"
                                     autoFocus
                                 />
-                                <Button type="button" onClick={handleAddCategory} variant="primary" className="px-3">
+                                <Button type="button" onClick={handleAddCategory} variant="primary" className="px-3" aria-label="Save category">
                                     <Check size={16} />
                                 </Button>
-                                <Button type="button" onClick={() => setIsAddingCategory(false)} variant="ghost" className="px-2">
+                                <Button type="button" onClick={() => setIsAddingCategory(false)} variant="ghost" className="px-2" aria-label="Cancel new category">
                                     <Trash2 size={16} />
                                 </Button>
                             </div>
@@ -164,7 +164,7 @@ export const AddTransactionModal = ({
                                 {availableCategories.map(c => (
                                     <option key={c} value={c}>{c}</option>
                                 ))}
-                                <option value="__NEW__" className="font-semibold text-primary-600">+ New Category</option>
+                                <option value="__NEW__" className="font-semibold text-primary-600">+ New category</option>
                             </Select>
                         )}
                     </div>
@@ -199,7 +199,7 @@ export const AddTransactionModal = ({
                         isLoading={isSubmitting}
                         disabled={!formData.amount || !formData.description}
                     >
-                        Add Transaction
+                        Add transaction
                     </Button>
                 </div>
             </div>

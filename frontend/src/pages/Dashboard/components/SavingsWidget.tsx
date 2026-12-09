@@ -1,44 +1,39 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '../../../components/ui/Card';
-import { Plus, Target } from 'lucide-react';
-import { Button } from '../../../components/ui/Button';
 
-// Mock data removed.
-const SAVINGS_GOALS: any[] = [];
+// Goals are managed on the Savings screen; none are tracked here yet.
+const SAVINGS_GOALS: { id: string; name: string; current: number; target: number }[] = [];
 
 export const SavingsWidget = () => {
     return (
-        <Card className="shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Savings Goals</CardTitle>
-                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-full" leftIcon={<Plus size={18} />}>
-                </Button>
+        <Card>
+            <CardHeader>
+                <CardTitle>Savings goals</CardTitle>
             </CardHeader>
             <CardContent className="space-y-5">
-                {SAVINGS_GOALS.length > 0 ? SAVINGS_GOALS.map((goal) => {
-                    const percentage = Math.round((goal.current / goal.target) * 100);
-                    return (
-                        <div key={goal.id}>
-                            <div className="flex justify-between items-end mb-1.5">
-                                <span className="text-sm font-medium text-slate-700">{goal.name}</span>
-                                <span className="text-xs text-slate-500 font-medium">{percentage}%</span>
+                {SAVINGS_GOALS.length > 0 ? (
+                    SAVINGS_GOALS.map((goal) => {
+                        const percentage = Math.round((goal.current / goal.target) * 100);
+                        return (
+                            <div key={goal.id}>
+                                <div className="flex justify-between items-baseline mb-1.5 text-sm">
+                                    <span>{goal.name}</span>
+                                    <span className="text-[var(--muted)] tabular-nums">{percentage}%</span>
+                                </div>
+                                <div className="h-2 w-full bg-[var(--raised)] rounded-full overflow-hidden">
+                                    <div className="h-full rounded-full bg-[var(--data)] transition-[width] duration-1000 ease-out" style={{ width: `${percentage}%` }} />
+                                </div>
+                                <div className="flex justify-between mt-1.5 text-[13px] text-[var(--muted)] tabular-nums">
+                                    <span>₹{goal.current.toLocaleString('en-IN', { maximumFractionDigits: 0 })} saved</span>
+                                    <span>of ₹{goal.target.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                                </div>
                             </div>
-                            <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                                <div
-                                    className={`h-full rounded-full ${goal.color} transition-all duration-1000 ease-out`}
-                                    style={{ width: `${percentage}%` }}
-                                />
-                            </div>
-                            <div className="flex justify-between mt-1">
-                                <span className="text-xs text-slate-400">₹{goal.current.toLocaleString()}</span>
-                                <span className="text-xs text-slate-400">Target: ₹{goal.target.toLocaleString()}</span>
-                            </div>
-                        </div>
-                    );
-                }) : (
-                    <div className="flex flex-col items-center justify-center py-8 text-center text-slate-400">
-                        <Target size={32} className="mb-2 opacity-50" />
-                        <p className="text-sm">No savings goals yet</p>
+                        );
+                    })
+                ) : (
+                    <div className="py-4">
+                        <p className="text-sm">No goals yet</p>
+                        <p className="text-[13px] text-[var(--muted)] mt-1">Name a target on the Savings screen and its progress shows up here.</p>
                     </div>
                 )}
             </CardContent>

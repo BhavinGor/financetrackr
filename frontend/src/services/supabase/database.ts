@@ -2,96 +2,149 @@ import { supabase } from './client';
 import { Account, Budget, FuelLog, Investment, Transaction, TransactionType, Vehicle } from '../../types';
 import { generateId } from '../../utils/id';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+/**
+ * All app data lives in Supabase Postgres, protected by row-level security: every query below runs as
+ * the signed-in user and can only see their own rows (user_id is filled in by the database).
+ */
 
-const getCurrentUserId = async (): Promise<string> => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    throw new Error('No authenticated user');
-  }
-  return user.id;
+const fail = (error: { message: string } | null): void => {
+  if (error) throw new Error(error.message || 'Request failed');
 };
 
-const api = async (path: string, options: RequestInit = {}): Promise<any> => {
-  const response = await fetch(`${API_BASE}/api/localdb${path}`, {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    ...options,
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(error.error || 'Request failed');
+const PAGE = 1000; // PostgREST returns at most 1000 rows per request
+
+/** Read every row of a query by paging through it. */
+const fetchAll = async <T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> => {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await build(from, from + PAGE - 1);
+    fail(error);
+    rows.push(...(data || []));
+    if (!data || data.length < PAGE) return rows;
   }
-  return response.json();
 };
+
+type FuelData = { vehicleId: string; liters: number; mileage?: number };
+type InvestmentData = { investmentType: string; assetName: string; quantity?: number; pricePerUnit?: number; currentValue?: number };
 
 // ─── Transactions ─────────────────────────────────────────────────
 
+/** Rows come back with their fuel / investment details; fold those into `metadata` as the UI expects. */
+const toTransaction = (r: any): Transaction => {
+  const tx: any = {
+    id: r.id,
+    date: r.date,
+    amount: r.amount,
+    type: r.type,
+    category: r.category,
+    description: r.description,
+    accountId: r.account_id || '',
+    source: r.source,
+    notes: r.notes ?? undefined,
+  };
+  const fuel = r.fuel_extensions;
+  const inv = r.investment_extensions;
+  if (fuel) {
+    tx.metadata = { vehicleId: fuel.vehicle_id, liters: fuel.liters, mileage: fuel.mileage, odometer: fuel.mileage };
+  } else if (inv) {
+    tx.metadata = {
+      currentValue: inv.current_value,
+      investmentId: r.id,
+      investmentType: inv.investment_type,
+      assetName: inv.asset_name,
+      quantity: inv.quantity,
+      units: inv.quantity,
+      pricePerUnit: inv.price_per_unit,
+      price: inv.price_per_unit,
+    };
+  }
+  return tx as Transaction;
+};
+
 export const fetchTransactions = async (): Promise<Transaction[]> => {
-  const userId = await getCurrentUserId();
-  const { data } = await api(`/transactions?user_id=${encodeURIComponent(userId)}`);
-  return (data || []).sort((a: Transaction, b: Transaction) =>
-    new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
+  const rows = await fetchAll<any>((from, to) =>
+    supabase.from('transactions')
+      .select('*, fuel_extensions(*), investment_extensions(*)')
+      .order('date', { ascending: false }).order('id').range(from, to));
+  return rows.map(toTransaction);
+};
+
+/** Work out which detail row (if any) a transaction needs, from explicit data or its metadata. */
+const extensionsFor = (tx: Transaction, fuelData?: FuelData, investmentData?: InvestmentData) => {
+  const meta: any = tx.metadata || {};
+  const category = String(tx.category || '');
+  let fuel: FuelData | null = fuelData ?? null;
+  let inv: InvestmentData | null = investmentData ?? null;
+  if (!fuel && !inv) {
+    if (category === 'Fuel' && meta.vehicleId) {
+      fuel = { vehicleId: meta.vehicleId, liters: Number(meta.liters) || 0, mileage: Number(meta.odometer || meta.mileage) || undefined };
+    } else if ((category === 'Investment' || category === 'Savings') && (meta.investmentId || meta.assetName)) {
+      inv = {
+        investmentType: meta.investmentType || 'Other',
+        assetName: meta.assetName || 'Investment',
+        quantity: Number(meta.quantity || meta.units) || undefined,
+        pricePerUnit: Number(meta.pricePerUnit || meta.price) || undefined,
+        currentValue: meta.currentValue != null ? Number(meta.currentValue) : undefined,
+      };
+    }
+  }
+  return { fuel, inv };
+};
+
+const saveTransaction = async (transaction: Transaction, fuelData?: FuelData, investmentData?: InvestmentData): Promise<string> => {
+  const { fuel, inv } = extensionsFor(transaction, fuelData, investmentData);
+  const { metadata, ...tx } = transaction as any;
+  const { data, error } = await supabase.rpc('save_transaction', { tx, fuel, inv });
+  fail(error);
+  return data as string;
 };
 
 export const addTransactionToDb = async (transaction: Transaction): Promise<string> => {
-  const userId = await getCurrentUserId();
   const id = transaction.id?.startsWith('tx_') ? transaction.id : generateId('tx');
-  const { id: savedId } = await api('/transactions', {
-    method: 'POST',
-    body: JSON.stringify({ user_id: userId, transaction: { ...transaction, id } }),
-  });
-  return savedId || id;
+  return saveTransaction({ ...transaction, id });
 };
 
 export const updateTransactionInDb = async (transaction: Transaction) => {
-  const userId = await getCurrentUserId();
-  await api(`/transactions/${transaction.id}`, {
-    method: 'PUT',
-    body: JSON.stringify({ user_id: userId, transaction }),
-  });
+  await saveTransaction(transaction);
 };
 
 export const deleteTransactionFromDb = async (id: string) => {
-  const userId = await getCurrentUserId();
-  await api(`/transactions/${id}?user_id=${encodeURIComponent(userId)}`, {
-    method: 'DELETE',
-  });
+  const { error } = await supabase.from('transactions').delete().eq('id', id);
+  fail(error);
 };
 
 export const addTransactionWithExtensions = async (
   transaction: Transaction,
-  fuelData?: { vehicleId: string; liters: number; mileage?: number },
-  investmentData?: { investmentType: string; assetName: string; quantity?: number; pricePerUnit?: number }
+  fuelData?: FuelData,
+  investmentData?: InvestmentData
 ): Promise<string> => {
-  const userId = await getCurrentUserId();
   const id = transaction.id?.startsWith('tx_') ? transaction.id : generateId('tx');
-  const { id: savedId } = await api('/transactions', {
-    method: 'POST',
-    body: JSON.stringify({
-      user_id: userId,
-      transaction: { ...transaction, id },
-      fuelData,
-      investmentData,
-    }),
-  });
-  return savedId || id;
+  return saveTransaction({ ...transaction, id }, fuelData, investmentData);
 };
 
 export const updateTransactionWithExtensions = async (transaction: Transaction): Promise<void> => {
-  const userId = await getCurrentUserId();
-  await api(`/transactions/${transaction.id}`, {
-    method: 'PUT',
-    body: JSON.stringify({ user_id: userId, transaction }),
-  });
+  await saveTransaction(transaction);
 };
 
 // ─── Fuel Transactions ────────────────────────────────────────────
 
+const fetchFuelRows = async (vehicleId?: string) => {
+  const rows = await fetchAll<any>((from, to) => {
+    let q = supabase.from('fuel_extensions')
+      .select('transaction_id, vehicle_id, liters, mileage, transactions(date, amount)')
+      .order('transaction_id').range(from, to);
+    if (vehicleId) q = q.eq('vehicle_id', vehicleId);
+    return q;
+  });
+  return rows
+    .map(r => ({ transaction_id: r.transaction_id, vehicle_id: r.vehicle_id, liters: r.liters, mileage: r.mileage,
+                 date: r.transactions?.date, amount: r.transactions?.amount }))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+};
+
 export const fetchAllFuelTransactions = async (): Promise<FuelLog[]> => {
-  const userId = await getCurrentUserId();
-  const { data } = await api(`/fuel?user_id=${encodeURIComponent(userId)}`);
-  return (data || []).map((f: any) => ({
+  const data = await fetchFuelRows();
+  return data.map((f: any) => ({
     id: f.transaction_id,
     vehicleId: f.vehicle_id,
     date: f.date,
@@ -101,33 +154,37 @@ export const fetchAllFuelTransactions = async (): Promise<FuelLog[]> => {
   }));
 };
 
-export const fetchFuelTransactionsForVehicle = async (vehicleId: string) => {
-  const userId = await getCurrentUserId();
-  const { data } = await api(`/fuel?user_id=${encodeURIComponent(userId)}&vehicle_id=${encodeURIComponent(vehicleId)}`);
-  return data || [];
-};
+export const fetchFuelTransactionsForVehicle = async (vehicleId: string) => fetchFuelRows(vehicleId);
 
 // ─── Investment Transactions ──────────────────────────────────────
 
 export const fetchAllInvestmentTransactions = async (): Promise<Investment[]> => {
-  const userId = await getCurrentUserId();
-  const { data } = await api(`/investments?user_id=${encodeURIComponent(userId)}`);
-  return (data || []).map((inv: any) => ({
-    id: inv.transaction_id,
-    name: inv.asset_name,
-    type: inv.investment_type,
-    investedAmount: inv.amount,
-    currentValue: inv.amount,
-    quantity: inv.quantity,
-    date: inv.date,
-  }));
+  const rows = await fetchAll<any>((from, to) =>
+    supabase.from('investment_extensions')
+      .select('transaction_id, investment_type, asset_name, quantity, current_value, transactions(date, amount, account_id)')
+      .order('transaction_id').range(from, to));
+  return rows
+    .map((inv: any) => ({
+      id: inv.transaction_id,
+      name: inv.asset_name,
+      type: inv.investment_type,
+      investedAmount: inv.transactions?.amount,
+      currentValue: inv.current_value ?? inv.transactions?.amount,
+      quantity: inv.quantity ?? undefined,
+      date: inv.transactions?.date,
+      accountId: inv.transactions?.account_id || '',
+    }) as Investment)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 };
+
+export const fetchInvestments = async () => fetchAllInvestmentTransactions();
+export const fetchFuelLogs = async () => fetchAllFuelTransactions();
 
 // ─── Accounts ─────────────────────────────────────────────────────
 
 export const fetchAccounts = async (): Promise<Account[]> => {
-  const userId = await getCurrentUserId();
-  const { data } = await api(`/accounts?user_id=${encodeURIComponent(userId)}`);
+  const { data, error } = await supabase.from('accounts').select('*').order('created_at');
+  fail(error);
   return (data || []).map((a: any) => ({
     id: a.id,
     name: a.name,
@@ -135,41 +192,44 @@ export const fetchAccounts = async (): Promise<Account[]> => {
     bankName: a.bank_name,
     balance: a.balance,
     currency: a.currency,
-    limit: a.limit_amount,
-    dueDate: a.due_date,
+    limit: a.limit_amount ?? undefined,
+    dueDate: a.due_date ?? undefined,
   }));
 };
 
+const accountRow = (a: Account) => ({
+  name: a.name,
+  type: a.type || 'Savings',
+  bank_name: a.bankName || '',
+  balance: a.balance ?? 0,
+  currency: a.currency || 'INR',
+  limit_amount: a.limit ?? null,
+  due_date: a.dueDate ?? null,
+});
+
 export const addAccountToDb = async (account: Account): Promise<string> => {
-  const userId = await getCurrentUserId();
   const id = account.id?.startsWith('acc_') ? account.id : generateId('acc');
-  const { id: savedId } = await api('/accounts', {
-    method: 'POST',
-    body: JSON.stringify({ user_id: userId, account: { ...account, id } }),
-  });
-  return savedId || id;
+  const { error } = await supabase.from('accounts').insert({ id, ...accountRow(account) });
+  fail(error);
+  return id;
 };
 
 export const updateAccountInDb = async (account: Account) => {
-  const userId = await getCurrentUserId();
-  await api(`/accounts/${account.id}`, {
-    method: 'PUT',
-    body: JSON.stringify({ user_id: userId, account }),
-  });
+  const { error } = await supabase.from('accounts').update(accountRow(account)).eq('id', account.id);
+  fail(error);
 };
 
+/** Also deletes the account's transactions. */
 export const deleteAccountFromDb = async (id: string) => {
-  const userId = await getCurrentUserId();
-  await api(`/accounts/${id}?user_id=${encodeURIComponent(userId)}`, {
-    method: 'DELETE',
-  });
+  const { error } = await supabase.rpc('delete_account', { account_id: id });
+  fail(error);
 };
 
 // ─── Budgets ──────────────────────────────────────────────────────
 
 export const fetchBudgets = async (): Promise<Budget[]> => {
-  const userId = await getCurrentUserId();
-  const { data } = await api(`/budgets?user_id=${encodeURIComponent(userId)}`);
+  const { data, error } = await supabase.from('budgets').select('*').order('created_at');
+  fail(error);
   return (data || []).map((b: any) => ({
     id: b.id,
     category: b.category,
@@ -180,26 +240,21 @@ export const fetchBudgets = async (): Promise<Budget[]> => {
 };
 
 export const saveBudgetsToDb = async (budgets: Budget[]) => {
-  const userId = await getCurrentUserId();
-  await api('/budgets', {
-    method: 'PUT',
-    body: JSON.stringify({
-      user_id: userId,
-      budgets: budgets.map(b => ({
-        id: b.id || generateId('bud'),
-        category: b.category,
-        limit: b.limit,
-        period: b.period,
-      })),
-    }),
-  });
+  const items = budgets.map(b => ({
+    id: b.id || generateId('bud'),
+    category: b.category,
+    limit: b.limit,
+    period: b.period,
+  }));
+  const { error } = await supabase.rpc('save_budgets', { items });
+  fail(error);
 };
 
 // ─── Vehicles ─────────────────────────────────────────────────────
 
 export const fetchVehicles = async (): Promise<Vehicle[]> => {
-  const userId = await getCurrentUserId();
-  const { data } = await api(`/vehicles?user_id=${encodeURIComponent(userId)}`);
+  const { data, error } = await supabase.from('vehicles').select('*').order('created_at');
+  fail(error);
   return (data || []).map((v: any) => ({
     id: v.id,
     name: v.name,
@@ -208,39 +263,38 @@ export const fetchVehicles = async (): Promise<Vehicle[]> => {
     year: v.year,
     licensePlate: v.license_plate,
     mileage: v.mileage,
-    type: v.type,
+    type: v.type ?? undefined,
   }));
 };
 
+const vehicleRow = (v: Vehicle) => ({
+  name: v.name || '',
+  make: v.make || '',
+  model: v.model || '',
+  year: v.year || new Date().getFullYear(),
+  license_plate: v.licensePlate || '',
+  mileage: v.mileage ?? 0,
+  type: v.type ?? null,
+});
+
 export const addVehicleToDb = async (vehicle: Vehicle): Promise<string> => {
-  const userId = await getCurrentUserId();
   const id = vehicle.id?.startsWith('veh_') ? vehicle.id : generateId('veh');
-  const { id: savedId } = await api('/vehicles', {
-    method: 'POST',
-    body: JSON.stringify({ user_id: userId, vehicle: { ...vehicle, id } }),
-  });
-  return savedId || id;
+  const { error } = await supabase.from('vehicles').insert({ id, ...vehicleRow(vehicle) });
+  fail(error);
+  return id;
 };
 
 export const updateVehicleInDb = async (vehicle: Vehicle) => {
-  const userId = await getCurrentUserId();
-  await api(`/vehicles/${vehicle.id}`, {
-    method: 'PUT',
-    body: JSON.stringify({ user_id: userId, vehicle }),
-  });
+  const { error } = await supabase.from('vehicles').update(vehicleRow(vehicle)).eq('id', vehicle.id);
+  fail(error);
 };
 
 export const deleteVehicleFromDb = async (id: string) => {
-  const userId = await getCurrentUserId();
-  await api(`/vehicles/${id}?user_id=${encodeURIComponent(userId)}`, {
-    method: 'DELETE',
-  });
+  const { error } = await supabase.from('vehicles').delete().eq('id', id);
+  fail(error);
 };
 
-// ─── Legacy Helpers (kept for backward compat) ────────────────────
-
-export const fetchFuelLogs = async () => fetchAllFuelTransactions();
-export const fetchInvestments = async () => fetchAllInvestmentTransactions();
+// ─── Fuel log / investment helpers (stored as transactions with details) ──
 
 export const addFuelLogToDb = async (fuelLog: FuelLog): Promise<string> => {
   const transaction: Transaction = {
@@ -268,7 +322,7 @@ export const addInvestmentToDb = async (investment: Investment): Promise<string>
     type: TransactionType.EXPENSE,
     category: 'Investment',
     description: `Investment in ${investment.name}`,
-    accountId: '',
+    accountId: investment.accountId || '',
     source: 'manual',
   };
   return addTransactionWithExtensions(transaction, undefined, {
@@ -276,32 +330,30 @@ export const addInvestmentToDb = async (investment: Investment): Promise<string>
     assetName: investment.name,
     quantity: investment.quantity,
     pricePerUnit: investment.quantity ? investment.investedAmount / investment.quantity : undefined,
+    currentValue: investment.currentValue,
   });
 };
 
 export const updateInvestmentInDb = async (investment: Investment) => {
-  const userId = await getCurrentUserId();
-  await api(`/transactions/${investment.id}`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      user_id: userId,
-      transaction: {
-        id: investment.id,
-        date: investment.date,
-        amount: investment.investedAmount,
-        type: 'Expense',
-        category: 'Investment',
-        description: `Investment in ${investment.name}`,
-        accountId: '',
-        metadata: {
-          investmentType: investment.type,
-          assetName: investment.name,
-          quantity: investment.quantity,
-          pricePerUnit: investment.quantity ? investment.investedAmount / investment.quantity : undefined,
-        },
-      },
-    }),
-  });
+  await saveTransaction(
+    {
+      id: investment.id,
+      date: investment.date,
+      amount: investment.investedAmount,
+      type: TransactionType.EXPENSE,
+      category: 'Investment',
+      description: `Investment in ${investment.name}`,
+      accountId: investment.accountId || '',
+    } as Transaction,
+    undefined,
+    {
+      investmentType: investment.type,
+      assetName: investment.name,
+      quantity: investment.quantity,
+      pricePerUnit: investment.quantity ? investment.investedAmount / investment.quantity : undefined,
+      currentValue: investment.currentValue,
+    }
+  );
 };
 
 export const deleteInvestmentFromDb = async (id: string) => {
@@ -311,24 +363,19 @@ export const deleteInvestmentFromDb = async (id: string) => {
 // ─── Custom Categories ────────────────────────────────────────────
 
 export const fetchCustomCategories = async (): Promise<string[]> => {
-  const userId = await getCurrentUserId();
-  const { data } = await api(`/categories?user_id=${encodeURIComponent(userId)}`);
-  return data || [];
+  const { data, error } = await supabase.from('custom_categories').select('name').order('name');
+  fail(error);
+  return (data || []).map((c: any) => c.name);
 };
 
 export const addCustomCategoryToDb = async (categoryName: string): Promise<void> => {
-  const userId = await getCurrentUserId();
   const trimmed = categoryName.trim();
   if (!trimmed) return;
-  await api('/categories', {
-    method: 'POST',
-    body: JSON.stringify({ user_id: userId, name: trimmed }),
-  });
+  const { error } = await supabase.from('custom_categories').upsert({ name: trimmed }, { onConflict: 'user_id,name', ignoreDuplicates: true });
+  fail(error);
 };
 
 export const deleteCustomCategoryFromDb = async (categoryName: string): Promise<void> => {
-  const userId = await getCurrentUserId();
-  await api(`/categories/${encodeURIComponent(categoryName)}?user_id=${encodeURIComponent(userId)}`, {
-    method: 'DELETE',
-  });
+  const { error } = await supabase.from('custom_categories').delete().eq('name', categoryName);
+  fail(error);
 };

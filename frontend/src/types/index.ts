@@ -104,6 +104,7 @@ export interface Investment {
   currentValue: number;
   quantity?: number;
   date: string; // Date of investment or last update
+  accountId?: string;
 }
 
 // PDF Import Types

@@ -5,12 +5,13 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
-import { Car, Fuel, Plus, Search, Loader2, Gauge, Edit2, Trash2, CheckCircle } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { Plus, Search, Loader2, Edit2, Trash2 } from 'lucide-react';
+import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useVehicleStore } from '../../stores/vehicleStore';
 import { useTransactionStore } from '../../stores/transactionStore';
 import { useAccountStore } from '../../stores/accountStore';
 import { formatDate } from '../../utils/format';
+import { generateId } from '../../utils/id';
 
 export const VehiclesPage = () => {
     const { vehicles, addVehicle, updateVehicle, deleteVehicle } = useVehicleStore();
@@ -73,7 +74,7 @@ export const VehiclesPage = () => {
             });
         } else {
             const newVehicle: Vehicle = {
-                id: `v_${Date.now()}`,
+                id: generateId('veh'),
                 make: newVehicleName.split(' ')[0],
                 model: newVehicleName.split(' ')[1] || '',
                 year: new Date().getFullYear(),
@@ -119,12 +120,16 @@ export const VehiclesPage = () => {
         setMileage('');
     };
 
-    // Stats
+    // Stats. Distance is measured between odometer readings, so the first fill-up (which no distance
+    // precedes) is left out of both the litres and the cost that are divided by it.
+    const byOdometer = [...vehicleLogs].sort((a, b) => a.mileage - b.mileage);
     const totalCost = vehicleLogs.reduce((acc, curr) => acc + curr.cost, 0);
     const totalLiters = vehicleLogs.reduce((acc, curr) => acc + curr.liters, 0);
-    const avgEfficiency = vehicleLogs.length > 1
-        ? (vehicleLogs[vehicleLogs.length - 1].mileage - vehicleLogs[0].mileage) / totalLiters
-        : 0;
+    const distance = byOdometer.length > 1 ? byOdometer[byOdometer.length - 1].mileage - byOdometer[0].mileage : 0;
+    const litersForDistance = byOdometer.slice(1).reduce((acc, curr) => acc + curr.liters, 0);
+    const costForDistance = byOdometer.slice(1).reduce((acc, curr) => acc + curr.cost, 0);
+    const avgEfficiency = distance > 0 && litersForDistance > 0 ? distance / litersForDistance : 0;
+    const costPerKm = distance > 0 ? costForDistance / distance : 0;
 
     const chartData = vehicleLogs.map(log => ({
         date: log.date,
@@ -132,30 +137,34 @@ export const VehiclesPage = () => {
         efficiency: log.mileage
     }));
 
+    const lastIndex = chartData.length - 1;
+
     return (
-        <div className="space-y-6 animate-in fade-in pb-10">
+        <div className="space-y-8 animate-in pb-10">
 
             {/* Header */}
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-end gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Vehicles</h1>
-                    <p className="text-slate-500 mt-1">Manage your fleet and track fuel.</p>
+                    <h1 className="page-title">Vehicles</h1>
+                    <p className="page-sub">Manage your vehicles and track fuel.</p>
                 </div>
-                <Button onClick={() => setShowAddVehicleForm(true)} leftIcon={<Plus size={18} />}>
-                    Add Vehicle
+                <Button onClick={() => setShowAddVehicleForm(true)} leftIcon={<Plus size={16} />}>
+                    Add vehicle
                 </Button>
             </div>
 
-            {/* Tabs / Vehicle Selector */}
+            {/* Vehicle selector */}
             {vehicles.length > 0 && (
-                <div className="flex gap-2 overflow-x-auto pb-2 border-b border-slate-200">
+                <div className="flex gap-2 overflow-x-auto scrollbar-hide" role="tablist" aria-label="Vehicles">
                     {vehicles.map(v => (
                         <button
                             key={v.id}
+                            role="tab"
+                            aria-selected={selectedVehicleId === v.id}
                             onClick={() => setSelectedVehicleId(v.id)}
-                            className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors border-b-2 ${selectedVehicleId === v.id
-                                ? 'border-primary-600 text-primary-600 bg-primary-50/50'
-                                : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+                            className={`px-4 h-9 text-sm font-medium rounded-md whitespace-nowrap transition-colors focus-ring ${selectedVehicleId === v.id
+                                ? 'bg-[var(--ink)] text-white'
+                                : 'bg-white text-muted-foreground hover:text-foreground border border-[var(--line)]'
                                 }`}
                         >
                             {v.name}
@@ -166,81 +175,66 @@ export const VehiclesPage = () => {
 
             {selectedVehicle ? (
                 <>
-                    {/* KPI Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <Card>
-                            <CardContent className="p-6 flex items-center gap-4">
-                                <div className="p-3 bg-blue-100 text-blue-600 rounded-xl">
-                                    <Car size={24} />
+                    {/* Vehicle summary + key stats */}
+                    <Card>
+                        <CardContent className="space-y-8">
+                            <div className="flex items-start justify-between gap-4">
+                                <div>
+                                    <h2 className="font-display text-2xl tracking-[-0.01em] text-[var(--text)]">{selectedVehicle.name || `${selectedVehicle.make} ${selectedVehicle.model}`}</h2>
+                                    <p className="text-sm text-muted-foreground mt-1">{selectedVehicle.licensePlate}</p>
+                                </div>
+                                <div className="flex gap-1">
+                                    <button onClick={() => handleEditClick(selectedVehicle)} aria-label="Edit vehicle" className="p-2 rounded-md text-muted-foreground hover:bg-[var(--raised)] hover:text-foreground focus-ring"><Edit2 size={16} /></button>
+                                    <button onClick={() => setDeleteId(selectedVehicle.id)} aria-label="Delete vehicle" className="p-2 rounded-md text-muted-foreground hover:bg-[#fdecea] hover:text-[var(--negative)] focus-ring"><Trash2 size={16} /></button>
+                                </div>
+                            </div>
+                            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-6 stagger">
+                                <div>
+                                    <dt className="text-[13px] text-muted-foreground">Total fuel cost</dt>
+                                    <dd className="figure text-4xl text-[var(--text)] mt-1">₹{Math.round(totalCost).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</dd>
+                                    <p className="text-[13px] text-muted-foreground mt-1">{totalLiters.toFixed(1)} litres</p>
                                 </div>
                                 <div>
-                                    <p className="text-xs text-slate-500 font-semibold uppercase">Vehicle Info</p>
-                                    <h3 className="text-lg font-bold text-slate-900">{selectedVehicle.make} {selectedVehicle.model}</h3>
-                                    <p className="text-sm text-slate-400">{selectedVehicle.licensePlate}</p>
-                                </div>
-                                <div className="ml-auto flex gap-1">
-                                    <button onClick={() => handleEditClick(selectedVehicle)} className="p-2 hover:bg-slate-100 rounded-lg text-slate-500"><Edit2 size={16} /></button>
-                                    <button onClick={() => setDeleteId(selectedVehicle.id)} className="p-2 hover:bg-red-50 rounded-lg text-red-500"><Trash2 size={16} /></button>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardContent className="p-6 flex items-center gap-4">
-                                <div className="p-3 bg-orange-100 text-orange-600 rounded-xl">
-                                    <Fuel size={24} />
+                                    <dt className="text-[13px] text-muted-foreground">Average efficiency</dt>
+                                    <dd className={`figure text-4xl mt-1 ${avgEfficiency > 0 ? 'text-data' : 'text-muted-foreground'}`}>{avgEfficiency.toFixed(1)} <span className="text-base text-muted-foreground font-sans">km/L</span></dd>
                                 </div>
                                 <div>
-                                    <p className="text-xs text-slate-500 font-semibold uppercase">Total Fuel Cost</p>
-                                    <h3 className="text-lg font-bold text-slate-900">₹{totalCost.toFixed(0)}</h3>
-                                    <p className="text-sm text-slate-400">{totalLiters.toFixed(1)} Liters</p>
+                                    <dt className="text-[13px] text-muted-foreground">Cost per km</dt>
+                                    <dd className={`figure text-4xl mt-1 ${costPerKm > 0 ? 'text-[var(--text)]' : 'text-muted-foreground'}`}>₹{costPerKm.toFixed(1)}</dd>
                                 </div>
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardContent className="p-6 flex items-center gap-4">
-                                <div className="p-3 bg-green-100 text-green-600 rounded-xl">
-                                    <Gauge size={24} />
-                                </div>
-                                <div>
-                                    <p className="text-xs text-slate-500 font-semibold uppercase">Avg. Efficiency</p>
-                                    <h3 className="text-lg font-bold text-slate-900">{avgEfficiency.toFixed(1)} km/L</h3>
-                                    <p className="text-sm text-slate-400">Mileage</p>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
+                            </dl>
+                        </CardContent>
+                    </Card>
 
                     {/* Main Content Grid */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 h-full">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-                        {/* Logs List - Left Col */}
-                        <Card className="lg:col-span-1 flex flex-col h-full">
+                        {/* Logs - Left Col */}
+                        <Card className="lg:col-span-1 flex flex-col">
                             <CardHeader>
                                 <div className="flex justify-between items-center">
-                                    <CardTitle>Fuel Logs</CardTitle>
-                                    <Button variant="ghost" size="sm" onClick={() => setShowLogForm(true)} leftIcon={<Plus size={14} />}>Add Entry</Button>
+                                    <CardTitle>Fuel log</CardTitle>
+                                    <Button variant="ghost" size="sm" onClick={() => setShowLogForm(true)} leftIcon={<Plus size={14} />}>Add entry</Button>
                                 </div>
                             </CardHeader>
-                            <CardContent className="flex-1 overflow-auto max-h-[500px] p-0">
-                                <table className="w-full text-sm text-left">
-                                    <thead className="bg-slate-50 text-slate-600 font-medium sticky top-0">
-                                        <tr>
-                                            <th className="px-4 py-3">Date</th>
-                                            <th className="px-4 py-3">Cost</th>
-                                            <th className="px-4 py-3">L</th>
+                            <CardContent className="flex-1 overflow-auto max-h-[500px] px-6 pt-2 pb-4">
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr className="text-[13px] font-normal text-muted-foreground">
+                                            <th className="py-2 text-left font-normal">Date</th>
+                                            <th className="py-2 text-right font-normal">Cost</th>
+                                            <th className="py-2 text-right font-normal">Litres</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-slate-100">
+                                    <tbody className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
                                         {vehicleLogs.length === 0 ? (
-                                            <tr><td colSpan={3} className="p-8 text-center text-slate-400">No logs yet</td></tr>
+                                            <tr><td colSpan={3} className="py-8 text-center text-muted-foreground">No logs yet</td></tr>
                                         ) : (
                                             vehicleLogs.map(log => (
-                                                <tr key={log.id} className="hover:bg-slate-50 transition-colors">
-                                                    <td className="px-4 py-3">{formatDate(log.date)}</td>
-                                                    <td className="px-4 py-3 font-medium">₹{log.cost}</td>
-                                                    <td className="px-4 py-3 text-slate-500">{log.liters}</td>
+                                                <tr key={log.id}>
+                                                    <td className="py-3 text-left">{formatDate(log.date)}</td>
+                                                    <td className="py-3 text-right tabular-nums font-medium">₹{log.cost.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                                                    <td className="py-3 text-right tabular-nums text-muted-foreground">{log.liters}</td>
                                                 </tr>
                                             ))
                                         )}
@@ -249,36 +243,40 @@ export const VehiclesPage = () => {
                             </CardContent>
                         </Card>
 
-                        {/* Charts - Right Col */}
+                        {/* Chart - Right Col */}
                         <Card className="lg:col-span-2">
-                            <CardHeader><CardTitle>Cost History</CardTitle></CardHeader>
+                            <CardHeader><CardTitle>Cost history</CardTitle></CardHeader>
                             <CardContent className="h-[300px]">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <LineChart data={chartData}>
-                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                        <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-                                        <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} tickFormatter={(v) => `₹${v}`} />
+                                    <BarChart data={chartData}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e6eb" />
+                                        <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#646b78' }} />
+                                        <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#646b78' }} tickFormatter={(v) => `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`} />
                                         <Tooltip
-                                            contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                            cursor={{ fill: '#f2f4f7' }}
+                                            contentStyle={{ borderRadius: '8px', border: '1px solid #e3e6eb', boxShadow: 'none', fontSize: 13 }}
                                         />
-                                        <Line type="monotone" dataKey="cost" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6' }} activeDot={{ r: 6 }} />
-                                    </LineChart>
+                                        <Bar dataKey="cost" radius={[3, 3, 0, 0]} maxBarSize={36}>
+                                            {chartData.map((_, i) => (
+                                                <Cell key={i} fill={i === lastIndex ? '#1c7c54' : '#c9cdd5'} />
+                                            ))}
+                                        </Bar>
+                                    </BarChart>
                                 </ResponsiveContainer>
                             </CardContent>
                         </Card>
                     </div>
                 </>
             ) : (
-                <div className="text-center py-20 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                    <Car size={48} className="mx-auto text-slate-300 mb-4" />
-                    <h3 className="text-lg font-medium text-slate-900">No vehicles found</h3>
-                    <p className="text-slate-500 mb-6">Add a vehicle to start tracking fuel and maintenance.</p>
-                    <Button onClick={() => setShowAddVehicleForm(true)}>Add First Vehicle</Button>
+                <div className="text-center py-20 bg-white rounded-lg border border-[var(--line)]">
+                    <h3 className="font-display text-xl text-[var(--text)]">No vehicles yet</h3>
+                    <p className="text-sm text-muted-foreground mt-1 mb-6">Add a vehicle to start tracking fuel.</p>
+                    <Button onClick={() => setShowAddVehicleForm(true)}>Add first vehicle</Button>
                 </div>
             )}
 
             {/* Modal: Add/Edit Vehicle */}
-            <Modal isOpen={showAddVehicleForm} onClose={() => setShowAddVehicleForm(false)} title={editingVehicleId ? "Edit Vehicle" : "Add Vehicle"}>
+            <Modal isOpen={showAddVehicleForm} onClose={() => setShowAddVehicleForm(false)} title={editingVehicleId ? "Edit vehicle" : "Add vehicle"}>
                 <form onSubmit={handleAddVehicleSubmit} className="space-y-4">
                     <div className="flex gap-2">
                         <div className="flex-1 relative">
@@ -292,7 +290,7 @@ export const VehiclesPage = () => {
                                 type="button"
                                 onClick={handleLookupVehicle}
                                 disabled={loadingVehicle || !newVehiclePlate}
-                                className="absolute right-2 top-[34px] text-blue-600 hover:text-blue-700 disabled:opacity-50"
+                                aria-label="Look up vehicle" className="absolute right-2 top-[34px] text-muted-foreground hover:text-foreground disabled:opacity-50 focus-ring rounded"
                             >
                                 {loadingVehicle ? <Loader2 className="animate-spin" size={18} /> : <Search size={18} />}
                             </button>

@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+# Free models are often rate-limited; stop trying after this long so the caller can fall back.
+TOTAL_BUDGET_SECONDS = 60
 
 
 def extract_structured_data(extracted_text: str) -> Dict[str, Any]:
@@ -39,12 +41,18 @@ def extract_structured_data(extracted_text: str) -> Dict[str, Any]:
 
     errors = []
     total_rate_limited = 0
+    deadline = time.monotonic() + TOTAL_BUDGET_SECONDS
 
     for model in MODEL_PRIORITY:
+        if time.monotonic() > deadline:
+            errors.append("time budget exhausted")
+            break
         logger.info(f"Attempting extraction with OpenRouter model: {model}")
         model_rate_limited = False
 
         for attempt in range(2):
+            if time.monotonic() > deadline:
+                break
             try:
                 payload = {
                     "model": model,

@@ -12,16 +12,16 @@ interface BadgeProps {
 
 export const Badge = ({ children, variant = 'primary', size = 'md', onRemove, className = '', icon }: BadgeProps) => {
     const variants = {
-        primary: 'bg-primary-50 text-primary-700 border-primary-200',
-        secondary: 'bg-slate-100 text-slate-700 border-slate-200',
-        success: 'bg-green-50 text-green-700 border-green-200',
-        warning: 'bg-orange-50 text-orange-700 border-orange-200',
-        danger: 'bg-red-50 text-red-700 border-red-200',
-        info: 'bg-blue-50 text-blue-700 border-blue-200',
+        primary: 'bg-[var(--raised)] text-[#3d424c] border-transparent',
+        secondary: 'bg-[var(--raised)] text-[#3d424c] border-transparent',
+        success: 'bg-[#dcfae5] text-[#04250e] border-transparent',
+        warning: 'bg-[#fff4d6] text-[#7a4a05] border-transparent',
+        danger: 'bg-[#ffedea] text-[#831c1e] border-transparent',
+        info: 'bg-[var(--data-soft)] text-[#14573a] border-transparent',
     };
 
     const sizes = {
-        sm: 'text-xs px-2 py-0.5',
+        sm: 'text-[13px] px-2 py-0.5',
         md: 'text-sm px-2.5 py-0.5',
     };
 

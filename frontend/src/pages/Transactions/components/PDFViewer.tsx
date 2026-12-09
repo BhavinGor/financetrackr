@@ -50,27 +50,27 @@ export const PDFViewer = ({ pdfUrl, initialWidth = 500, onWidthChange, className
     return (
         <div
             ref={containerRef}
-            className={`relative flex flex-col bg-slate-800 border-r border-slate-700 h-full transition-all ${className}`}
+            className={`relative flex flex-col bg-[var(--raised)] h-full transition-all ${className}`}
             style={{ width: `${width}px`, minWidth: '300px' }}
         >
             {/* Header Toolbar */}
-            <div className="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-700 text-slate-300">
-                <span className="text-xs font-medium">DOCUMENT PREVIEW</span>
+            <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-[var(--line)] text-[var(--text)]">
+                <span className="text-sm font-medium">Document preview</span>
                 <div className="flex items-center gap-2">
-                    <button onClick={() => toggleZoom(-10)} className="p-1.5 hover:bg-slate-700 rounded transition-colors" title="Zoom Out">
+                    <button onClick={() => toggleZoom(-10)} className="p-1.5 hover:bg-[var(--raised)] rounded transition-colors focus-ring" title="Zoom out" aria-label="Zoom out">
                         <ZoomOut size={16} />
                     </button>
-                    <span className="text-xs w-10 text-center">{zoom}%</span>
-                    <button onClick={() => toggleZoom(10)} className="p-1.5 hover:bg-slate-700 rounded transition-colors" title="Zoom In">
+                    <span className="text-[13px] w-10 text-center tabular-nums">{zoom}%</span>
+                    <button onClick={() => toggleZoom(10)} className="p-1.5 hover:bg-[var(--raised)] rounded transition-colors focus-ring" title="Zoom in" aria-label="Zoom in">
                         <ZoomIn size={16} />
                     </button>
                 </div>
             </div>
 
             {/* PDF Content */}
-            <div className="flex-1 overflow-auto bg-slate-800 p-4 flex justify-center">
+            <div className="flex-1 overflow-auto bg-[var(--raised)] p-4 flex justify-center">
                 <div
-                    className="bg-white shadow-2xl transition-transform origin-top"
+                    className="bg-white transition-transform origin-top"
                     style={{
                         transform: `scale(${zoom / 100})`,
                         width: '100%',
@@ -88,13 +88,13 @@ export const PDFViewer = ({ pdfUrl, initialWidth = 500, onWidthChange, className
 
             {/* Resize Handle */}
             <div
-                className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500 transition-colors bg-slate-900 z-10 flex items-center justify-center group"
+                className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-[var(--ink)] transition-colors bg-[var(--line)] z-10 flex items-center justify-center group"
                 onMouseDown={(e) => {
                     e.preventDefault();
                     setIsResizing(true);
                 }}
             >
-                <div className="h-8 w-1 rounded-full bg-slate-600 group-hover:bg-white" />
+                <div className="h-8 w-1 rounded-full bg-[var(--muted)] group-hover:bg-white" />
             </div>
         </div>
     );

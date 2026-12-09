@@ -46,41 +46,41 @@ export const TransactionCategoryExtras = ({
     // Investment / Savings Case
     if (catLower === 'savings' || catLower === 'transfer' || catLower === 'investment') {
         return (
-            <div className="animate-slide-down bg-purple-50/50 rounded-lg p-4 border border-purple-100 mt-3">
-                <div className="flex items-center gap-2 mb-3 text-purple-700">
-                    <TrendingUp size={18} />
-                    <h4 className="font-medium text-sm">Investment Details</h4>
+            <div className="animate-slide-down bg-[var(--ground)] rounded-lg p-4 mt-3">
+                <div className="flex items-center gap-2 mb-3 text-[var(--text)]">
+                    <TrendingUp size={18} aria-hidden />
+                    <h4 className="font-medium text-sm">Investment details</h4>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="md:col-span-2">
-                        <label className="block text-xs font-medium text-slate-700 mb-1.5">Asset / Investment Name</label>
+                        <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Asset or investment name</label>
                         <input
                             type="text"
                             value={metadata.assetName || ''}
                             onChange={(e) => onUpdateMetadata('assetName', e.target.value)}
                             placeholder="e.g. HDFC Nifty 50 Fund, SBI FD, Gold ETF"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-purple-400 focus:border-transparent"
+                            className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1.5">Investment Type</label>
+                        <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Investment type</label>
                         <select
                             value={metadata.investmentType || InvestmentType.OTHER}
                             onChange={(e) => onUpdateMetadata('investmentType', e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-purple-400 focus:border-transparent"
+                            className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                         >
                             {Object.values(InvestmentType).map(t => <option key={t} value={t}>{t}</option>)}
                         </select>
                     </div>
                     <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1.5">Units / Qty (Optional)</label>
+                        <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Units (optional)</label>
                         <input
                             type="number"
                             value={metadata.units || ''}
                             onChange={(e) => onUpdateMetadata('units', e.target.value)}
                             placeholder="0.00"
                             step="0.001"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-purple-400 focus:border-transparent"
+                            className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                         />
                     </div>
                 </div>
@@ -91,21 +91,21 @@ export const TransactionCategoryExtras = ({
     // Vehicle / Fuel Case
     if (['fuel', 'transport', 'vehicle maint.', 'maintenance'].includes(catLower)) {
         return (
-            <div className="animate-slide-down bg-orange-50/50 rounded-lg p-4 border border-orange-100 mt-3">
-                <div className="flex items-center gap-2 mb-3 text-orange-700">
-                    <Car size={18} />
-                    <h4 className="font-medium text-sm">Vehicle Expense Details</h4>
+            <div className="animate-slide-down bg-[var(--ground)] rounded-lg p-4 mt-3">
+                <div className="flex items-center gap-2 mb-3 text-[var(--text)]">
+                    <Car size={18} aria-hidden />
+                    <h4 className="font-medium text-sm">Vehicle expense details</h4>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="md:col-span-2">
-                        <label className="block text-xs font-medium text-slate-700 mb-1.5">Vehicle</label>
+                        <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Vehicle</label>
                         <div className="flex gap-2">
                             <select
                                 value={metadata.vehicleId || ''}
                                 onChange={(e) => { onUpdateMetadata('vehicleId', e.target.value); setShowVehicleForm(false); }}
-                                className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-400 focus:border-transparent"
+                                className="flex-1 px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                             >
-                                <option value="">-- Select Vehicle --</option>
+                                <option value="">Select vehicle</option>
                                 {storeVehicles.map(v => (
                                     <option key={v.id} value={v.id}>{v.name}</option>
                                 ))}
@@ -113,7 +113,7 @@ export const TransactionCategoryExtras = ({
                             <button
                                 type="button"
                                 onClick={() => setShowVehicleForm(f => !f)}
-                                className="px-3 py-2 text-sm font-medium text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-100 transition-colors flex items-center gap-1"
+                                className="px-3 py-2 text-sm font-medium text-[var(--text)] border border-[var(--control)] bg-white rounded-lg hover:bg-[var(--raised)] transition-colors flex items-center gap-1 focus-ring"
                             >
                                 <Plus size={14} /> Add
                             </button>
@@ -121,32 +121,32 @@ export const TransactionCategoryExtras = ({
                     </div>
 
                     {showVehicleForm && (
-                        <div className="md:col-span-2 bg-white border border-orange-200 rounded-lg p-3 space-y-2">
-                            <p className="text-xs font-medium text-slate-600">Quick Add Vehicle</p>
+                        <div className="md:col-span-2 bg-white rounded-lg p-3 space-y-2">
+                            <p className="text-[13px] font-medium text-[var(--muted)]">Quick add vehicle</p>
                             <div className="flex gap-2">
                                 <input
                                     autoFocus
                                     value={newVehicleName}
                                     onChange={(e) => setNewVehicleName(e.target.value)}
                                     placeholder="Vehicle name (e.g. My Car)"
-                                    className="flex-1 px-2 py-1.5 border border-slate-300 rounded-md text-sm focus:ring-1 focus:ring-orange-400"
+                                    className="flex-1 px-2 py-1.5 border border-[var(--control)] rounded-md text-sm bg-white focus-ring"
                                     onKeyDown={(e) => e.key === 'Enter' && handleCreateVehicle()}
                                 />
                                 <select
                                     value={newVehicleType}
                                     onChange={(e) => setNewVehicleType(e.target.value)}
-                                    className="px-2 py-1.5 border border-slate-300 rounded-md text-sm"
+                                    className="px-2 py-1.5 border border-[var(--control)] rounded-md text-sm bg-white focus-ring"
                                 >
                                     {['Car', 'Bike', 'Scooter', 'Truck', 'Other'].map(t => <option key={t}>{t}</option>)}
                                 </select>
                                 <button
                                     onClick={handleCreateVehicle}
                                     disabled={!newVehicleName.trim() || isCreatingVehicle}
-                                    className="px-3 py-1.5 bg-orange-600 text-white rounded-md text-sm hover:bg-orange-700 disabled:opacity-50 flex items-center gap-1"
+                                    className="px-3 py-1.5 bg-[var(--ink)] text-white rounded-md text-sm hover:bg-black disabled:opacity-50 flex items-center gap-1 focus-ring"
                                 >
                                     {isCreatingVehicle ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                                 </button>
-                                <button onClick={() => setShowVehicleForm(false)} className="px-2 py-1.5 text-slate-400 hover:text-slate-600">
+                                <button onClick={() => setShowVehicleForm(false)} aria-label="Cancel" className="px-2 py-1.5 text-[var(--muted)] hover:bg-[var(--raised)] rounded-md focus-ring">
                                     <X size={14} />
                                 </button>
                             </div>
@@ -157,24 +157,24 @@ export const TransactionCategoryExtras = ({
                     {catLower === 'fuel' && (
                         <>
                             <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-1.5">Liters</label>
+                                <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Liters</label>
                                 <input
                                     type="number"
                                     value={metadata.liters || ''}
                                     onChange={(e) => onUpdateMetadata('liters', e.target.value)}
                                     placeholder="0.00"
                                     step="0.1"
-                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-400 focus:border-transparent"
+                                    className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-1.5">Odometer (km)</label>
+                                <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Odometer (km)</label>
                                 <input
                                     type="number"
                                     value={metadata.odometer || ''}
                                     onChange={(e) => onUpdateMetadata('odometer', e.target.value)}
                                     placeholder="Reading"
-                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-400 focus:border-transparent"
+                                    className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                 />
                             </div>
                         </>

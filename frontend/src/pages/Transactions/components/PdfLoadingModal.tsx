@@ -11,15 +11,15 @@ interface LoadingStepProps {
 
 const LoadingStep = ({ icon, label, isActive, isCompleted }: LoadingStepProps) => {
     return (
-        <div className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${isActive ? 'bg-blue-50 border border-blue-100' : 'opacity-60'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${isCompleted ? 'bg-green-500 text-white' :
-                isActive ? 'bg-blue-600 text-white animate-pulse' :
-                    'bg-slate-200 text-slate-400'
+        <div className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${isActive ? 'bg-[var(--ground)]' : 'opacity-60'}`}>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${isCompleted ? 'bg-[var(--data)] text-white' :
+                isActive ? 'bg-[var(--ink)] text-white' :
+                    'bg-[var(--raised)] text-[var(--muted)]'
                 }`}>
                 {isCompleted ? <CheckCircle2 size={16} /> : icon}
             </div>
-            <span className={`font-medium ${isActive ? 'text-blue-900' : 'text-slate-500'}`}>{label}</span>
-            {isActive && <div className="ml-auto w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />}
+            <span className={`font-medium ${isActive ? 'text-[var(--text)]' : 'text-[var(--muted)]'}`}>{label}</span>
+            {isActive && <div className="ml-auto w-4 h-4 border-2 border-[var(--ink)] border-t-transparent rounded-full animate-spin" />}
         </div>
     );
 };
@@ -31,7 +31,7 @@ interface PdfLoadingModalProps {
 
 export const PdfLoadingModal = ({ isOpen, stage }: PdfLoadingModalProps) => {
     return (
-        <Modal isOpen={isOpen} onClose={() => { }} title="Processing Document" size="sm">
+        <Modal isOpen={isOpen} onClose={() => { }} title="Processing document" size="sm">
             <div className="space-y-4 py-4">
                 <LoadingStep
                     icon={<FileText size={16} />}
@@ -41,7 +41,7 @@ export const PdfLoadingModal = ({ isOpen, stage }: PdfLoadingModalProps) => {
                 />
                 <LoadingStep
                     icon={<ScanSearch size={16} />}
-                    label="Reading Transactions"
+                    label="Reading transactions"
                     isActive={stage === 'parsing'}
                     isCompleted={stage === 'ai_analysis' || stage === 'complete'}
                 />
@@ -52,7 +52,7 @@ export const PdfLoadingModal = ({ isOpen, stage }: PdfLoadingModalProps) => {
                     isCompleted={stage === 'complete'}
                 />
             </div>
-            <p className="text-center text-xs text-slate-400 mt-4">This usually takes 10-20 seconds...</p>
+            <p className="text-center text-[13px] text-[var(--muted)] mt-4">This usually takes 10 to 20 seconds.</p>
         </Modal>
     );
 };

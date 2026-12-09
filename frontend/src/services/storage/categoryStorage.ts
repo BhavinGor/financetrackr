@@ -129,6 +129,7 @@ export const saveCustomCategory = async (category: string): Promise<boolean> => 
 
         // Save to database
         await addCustomCategoryToDb(trimmedCategory);
+        categoriesInFlight = null;
 
         // Update localStorage cache
         const localCategories = getCustomCategoriesFromLocalStorage();
@@ -161,12 +162,18 @@ export const saveCustomCategory = async (category: string): Promise<boolean> => 
  * Get all categories (default + custom) sorted alphabetically
  * @returns Array of all category names
  */
-export const getAllCategories = async (): Promise<string[]> => {
-    const customCategories = await getCustomCategories();
-    const allCategories = [...DEFAULT_CATEGORIES, ...Array.from(customCategories)];
+let categoriesInFlight: Promise<string[]> | null = null;
 
-    // Remove duplicates and sort
-    return Array.from(new Set(allCategories)).sort((a, b) => a.localeCompare(b));
+export const getAllCategories = (): Promise<string[]> => {
+    // Every transaction card asks for the list on mount; share one request between them.
+    if (!categoriesInFlight) {
+        categoriesInFlight = (async () => {
+            const customCategories = await getCustomCategories();
+            const allCategories = [...DEFAULT_CATEGORIES, ...Array.from(customCategories)];
+            return Array.from(new Set(allCategories)).sort((a, b) => a.localeCompare(b));
+        })().finally(() => { setTimeout(() => { categoriesInFlight = null; }, 2000); });
+    }
+    return categoriesInFlight;
 };
 
 /**

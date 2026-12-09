@@ -6,7 +6,6 @@ import { useTransactionStore } from '../stores/transactionStore';
 import { useAccountStore } from '../stores/accountStore';
 
 export const usePdfImport = () => {
-  const { bulkAddTransactions } = useTransactionStore();
   const { accounts } = useAccountStore();
 
   const [isImporting, setIsImporting] = useState(false);
@@ -15,6 +14,7 @@ export const usePdfImport = () => {
   const [rawAccountInfo, setRawAccountInfo] = useState<any>(null);
   const [loadingStage, setLoadingStage] = useState<'uploading' | 'parsing' | 'ai_analysis' | 'complete'>('uploading');
   const [showLoadingModal, setShowLoadingModal] = useState(false);
+  const [importNotice, setImportNotice] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const processPdfResponse = (response: any) => {
@@ -130,15 +130,59 @@ export const usePdfImport = () => {
   };
 
   const handleConfirmImport = async (txs: any[]) => {
-    const cleanedTxs = txs.map(tx => {
-      const { metadata, id, ...rest } = tx;
-      return {
-        ...rest,
-        id: (typeof id === 'string' && (id.startsWith('pdf_') || id.startsWith('import_'))) ? crypto.randomUUID() : id,
-        notes: tx.metadata ? JSON.stringify(tx.metadata) : rest.notes,
-      };
+    const { addTransactionWithExt, transactions: existing } = useTransactionStore.getState();
+
+    // Skip rows already in the ledger (same date, account, type and amount), so importing the same
+    // statement twice does nothing. Counted, so two genuinely identical rows in one statement both import.
+    const key = (t: any) => `${t.date}|${t.accountId}|${t.type}|${Number(t.amount).toFixed(2)}`;
+    const have = new Map<string, number>();
+    existing.forEach(t => have.set(key(t), (have.get(key(t)) || 0) + 1));
+    let skipped = 0;
+    const fresh = txs.filter(tx => {
+      const k = key(tx);
+      const n = have.get(k) || 0;
+      if (n > 0) { have.set(k, n - 1); skipped++; return false; }
+      return true;
     });
-    await bulkAddTransactions(cleanedTxs);
+    setImportNotice(
+      skipped > 0
+        ? `Imported ${fresh.length} new ${fresh.length === 1 ? 'transaction' : 'transactions'}. Skipped ${skipped} already in your ledger.`
+        : `Imported ${fresh.length} ${fresh.length === 1 ? 'transaction' : 'transactions'}.`
+    );
+
+    for (const tx of fresh) {
+      const meta = tx.metadata || {};
+      const cat = (tx.category || '').toLowerCase();
+      const id = (typeof tx.id === 'string' && (tx.id.startsWith('pdf_') || tx.id.startsWith('import_')))
+        ? crypto.randomUUID() : tx.id;
+
+      const cleanedTx = {
+        ...tx,
+        id,
+        notes: meta && Object.keys(meta).length > 0 ? JSON.stringify(meta) : tx.notes,
+      };
+
+      if (cat === 'fuel' && meta.vehicleId) {
+        const { metadata, ...rest } = cleanedTx;
+        await addTransactionWithExt(rest, {
+          vehicleId: meta.vehicleId,
+          liters: parseFloat(meta.liters || 0),
+          mileage: meta.odometer ? parseFloat(meta.odometer) : undefined,
+        });
+      } else if ((cat === 'investment' || cat === 'savings') && meta.assetName) {
+        const { metadata, ...rest } = cleanedTx;
+        await addTransactionWithExt(rest, undefined, {
+          investmentType: meta.investmentType || 'Other',
+          assetName: meta.assetName,
+          quantity: meta.units ? parseFloat(meta.units) : undefined,
+          pricePerUnit: undefined,
+        });
+      } else {
+        const { metadata, ...rest } = cleanedTx;
+        await addTransactionWithExt(rest);
+      }
+    }
+
     setIsImporting(false);
     setPdfBlob(null);
   };
@@ -159,5 +203,7 @@ export const usePdfImport = () => {
     handleFileUpload,
     handleConfirmImport,
     cancelImport,
+    importNotice,
+    clearImportNotice: () => setImportNotice(''),
   };
 };

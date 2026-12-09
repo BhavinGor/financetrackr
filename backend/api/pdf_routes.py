@@ -4,16 +4,21 @@ PDF API Routes
 Handles PDF upload, parsing, and transaction extraction endpoints.
 
 Extraction fallback chain (when JSON_PROVIDER=openrouter):
-  1. OpenRouter  — primary
-  2. Groq        — fallback if OpenRouter is down / rate-limited
+  1. Groq        — primary
+  2. OpenRouter  — fallback if Groq is down / rate-limited
   3. Ollama      — local fallback of last resort
 """
+import re
+from concurrent.futures import ThreadPoolExecutor
+
 from flask import Blueprint, request, jsonify
 from services.ocr_provider import extract_text
 from services.ai_formatter import AIFormatterService
 from services.transaction_parser import parse_ai_response
 from services.description_enricher import enrich_description
 from services.statement_scanner import build_particulars_map
+from services.table_parser import parse_statement_table
+from services.categorizer import guess_category
 from llm.openrouter_client import extract_structured_data as openrouter_extract
 from llm.groq_client import extract_structured_data_groq
 from utils.validators import validate_pdf_file
@@ -49,7 +54,12 @@ def parse_pdf():
         if not extracted_text:
             return jsonify({'error': 'EXTRACTION_FAILED', 'message': 'Could not extract text from PDF'}), 500
 
-        extracted_data = _extract_with_fallback(extracted_text, json_provider)
+        # Tabular statements are parsed exactly and instantly; the LLM is for everything else.
+        extracted_data = parse_statement_table(extracted_text)
+        if extracted_data:
+            logger.info(f"Parsed {len(extracted_data['transactions'])} rows deterministically (balances reconcile)")
+        else:
+            extracted_data = _extract_chunked(extracted_text, json_provider)
         particulars_map = build_particulars_map(extracted_text)
         extracted_data = _enrich_descriptions(extracted_data, particulars_map)
 
@@ -62,29 +72,67 @@ def parse_pdf():
         return jsonify({'error': 'PARSE_ERROR', 'message': str(e)}), 500
 
 
+_ROW_START = re.compile(r'^\s*\d{2}[-/]\d{2}[-/]\d{2,4}\b')
+MAX_ROWS_PER_CHUNK = 40
+
+
+def split_statement_text(text: str, max_rows: int = MAX_ROWS_PER_CHUNK) -> list:
+    """Split a long statement into chunks of about max_rows transactions.
+
+    Every chunk repeats the header (everything before the first dated row) so the model
+    still sees the column layout and account details; trailing summary lines go to the last chunk.
+    """
+    lines = text.splitlines()
+    first = next((i for i, l in enumerate(lines) if _ROW_START.match(l)), None)
+    if first is None:
+        return [text]
+    header, body = lines[:first], lines[first:]
+    starts = [i for i, l in enumerate(body) if _ROW_START.match(l)]
+    if len(starts) <= max_rows:
+        return [text]
+    cuts = starts[::max_rows] + [len(body)]
+    return ['\n'.join(header + body[a:b]) for a, b in zip(cuts, cuts[1:])]
+
+
+def _extract_chunked(extracted_text: str, json_provider: str) -> dict:
+    """Extract transactions, splitting long statements so each LLM call stays small and fast."""
+    chunks = split_statement_text(extracted_text)
+    if len(chunks) == 1:
+        return _extract_with_fallback(extracted_text, json_provider)
+    logger.info(f'Long statement: extracting in {len(chunks)} chunks')
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        parts = list(pool.map(lambda c: _extract_with_fallback(c, json_provider), chunks))
+    merged = dict(parts[0])
+    merged['transactions'] = [t for part in parts for t in part.get('transactions', [])]
+    last_info = parts[-1].get('accountInfo') or {}
+    if last_info.get('closingBalance') is not None:
+        merged['accountInfo'] = {**(merged.get('accountInfo') or {}), 'closingBalance': last_info['closingBalance']}
+    return merged
+
+
 def _extract_with_fallback(extracted_text: str, json_provider: str) -> dict:
     """
-    Try providers in order: OpenRouter → Groq → Ollama.
+    Try providers in order: Groq → OpenRouter → Ollama.
     For non-openrouter providers, use the configured provider directly (no fallback).
     """
     if json_provider != 'openrouter':
         response_text = ai_formatter.format_transactions(extracted_text, provider=json_provider)
         return parse_ai_response(response_text)
 
-    # --- OpenRouter (primary) ---
-    try:
-        return openrouter_extract(extracted_text)
-    except Exception as e:
-        logger.warning(f'OpenRouter failed, trying Groq. Reason: {e}')
-
-    # --- Groq (first fallback) ---
+    # --- Groq (primary: fastest and most reliable on the free tier) ---
     if Config.GROQ_API_KEY:
         try:
             return extract_structured_data_groq(extracted_text)
         except Exception as e:
-            logger.warning(f'Groq failed, trying Ollama. Reason: {e}')
+            logger.warning(f'Groq failed, trying OpenRouter. Reason: {e}')
     else:
-        logger.warning('GROQ_API_KEY not set, skipping Groq fallback')
+        logger.warning('GROQ_API_KEY not set, skipping Groq')
+
+    # --- OpenRouter (first fallback) ---
+    try:
+        return openrouter_extract(extracted_text)
+    except Exception as e:
+        logger.warning(f'OpenRouter failed, trying Ollama. Reason: {e}')
 
     # --- Ollama (last resort) ---
     logger.info('Falling back to local Ollama')
@@ -132,6 +180,10 @@ def _enrich_descriptions(data: dict, particulars_map: dict) -> dict:
         tx['type'] = tx_type
         if enriched_desc:
             tx['description'] = enriched_desc
+        if not tx.get('category'):
+            guess = guess_category(f"{raw} {tx.get('description', '')}")
+            if guess:
+                tx['category'] = guess
         enriched.append(tx)
     data['transactions'] = enriched
     return data

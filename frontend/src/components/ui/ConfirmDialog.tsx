@@ -30,7 +30,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <Modal isOpen={isOpen} onClose={onClose} title={title}>
             <div className="space-y-4">
                 {variant === 'danger' && (
-                    <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
+                    <div className="bg-[#fdecea] rounded-md p-4 flex items-start gap-3">
                         <AlertTriangle className="text-red-600 flex-shrink-0 mt-0.5" size={20} />
                         <div className="text-sm text-red-800">
                             <p className="font-medium">Warning</p>
@@ -39,7 +39,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                     </div>
                 )}
                 {variant === 'warning' && (
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start gap-3">
+                    <div className="bg-[#fff4d6] rounded-md p-4 flex items-start gap-3">
                         <AlertTriangle className="text-amber-600 flex-shrink-0 mt-0.5" size={20} />
                         <div className="text-sm text-amber-800">
                             <p className="font-medium">Caution</p>

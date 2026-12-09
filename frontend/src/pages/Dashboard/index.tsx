@@ -6,8 +6,9 @@ import { IncomeExpenseChart } from './components/IncomeExpenseChart';
 import { CategoryBreakdown } from './components/CategoryBreakdown';
 import { SavingsWidget } from './components/SavingsWidget';
 import { UpcomingBillsWidget } from './components/UpcomingBillsWidget';
-import { Wallet, TrendingUp, TrendingDown, DollarSign, Sparkles, Loader2, Mail, CheckCircle } from 'lucide-react';
+import { Sparkles, Mail, CheckCircle } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { Card } from '../../components/ui/Card';
 import { Select } from '../../components/ui/Select';
 import { getFinancialInsights } from '../../services/external/bedrock';
 import ReactMarkdown from 'react-markdown';
@@ -23,6 +24,7 @@ export const Dashboard = ({ accounts, transactions, budgets, onSyncGmail }: Dash
     const [timeRange, setTimeRange] = useState('monthly');
     const [insight, setInsight] = useState<string | null>(null);
     const [loadingInsight, setLoadingInsight] = useState(false);
+    const [question, setQuestion] = useState('');
     const [syncingGmail, setSyncingGmail] = useState(false);
     const [gmailSynced, setGmailSynced] = useState(false);
 
@@ -72,48 +74,48 @@ export const Dashboard = ({ accounts, transactions, budgets, onSyncGmail }: Dash
 
     // 3. Chart Data: Spending Trend (Daily)
     const spendingTrendData = useMemo(() => {
-        const dailyMap = new Map<string, number>();
+        // Keyed by a sortable string (YYYY-MM-DD for the month view, YYYY-MM otherwise) so the axis
+        // always runs oldest to newest, whatever order the transactions arrive in.
+        const buckets = new Map<string, { day: string; spent: number }>();
+        const pad = (n: number) => String(n).padStart(2, '0');
 
-        // Initialize dates for current month if monthly view
         if (timeRange === 'monthly') {
             const now = new Date();
             const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
             for (let i = 1; i <= daysInMonth; i++) {
-                // Need accurate date string construction
-                const dayStr = `${now.toLocaleString('default', { month: 'short' })} ${i}`;
-                dailyMap.set(dayStr, 0);
+                buckets.set(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(i)}`,
+                    { day: `${now.toLocaleString('default', { month: 'short' })} ${i}`, spent: 0 });
             }
         }
 
         filteredTransactions
             .filter(t => t.type === TransactionType.EXPENSE)
             .forEach(t => {
-                const d = new Date(t.date);
-                let key = '';
-                if (timeRange === 'monthly') {
-                    key = `${d.toLocaleString('default', { month: 'short' })} ${d.getDate()}`;
-                } else {
-                    // For yearly/all-time, maybe group by month
-                    key = d.toLocaleString('default', { month: 'short', year: 'numeric' });
-                }
-
-                dailyMap.set(key, (dailyMap.get(key) || 0) + t.amount);
+                const [y, m, dd] = t.date.split('-').map(Number);
+                const d = new Date(y, m - 1, dd);
+                const monthly = timeRange === 'monthly';
+                const key = monthly ? t.date.slice(0, 10) : t.date.slice(0, 7);
+                const label = monthly
+                    ? `${d.toLocaleString('default', { month: 'short' })} ${d.getDate()}`
+                    : d.toLocaleString('default', { month: 'short', year: 'numeric' });
+                const bucket = buckets.get(key) ?? { day: label, spent: 0 };
+                bucket.spent += t.amount;
+                buckets.set(key, bucket);
             });
 
-        return Array.from(dailyMap.entries())
-            .map(([day, spent]) => ({ day, spent }))
-        // Sort logic needed if keys are not already sorted. 
-        // For simplicity in this redesign, we rely on insertion order or need a sort helper.
-        // Re-sorting by date object would be better.
+        return Array.from(buckets.entries())
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([, v]) => v);
     }, [filteredTransactions, timeRange]);
 
     // 4. Chart Data: Income vs Expense (Monthly - last 6 months)
     const incomeVsExpenseData = useMemo(() => {
         const data = [];
         for (let i = 5; i >= 0; i--) {
-            const d = new Date();
-            d.setMonth(d.getMonth() - i);
-            const monthStr = d.toISOString().slice(0, 7);
+            // First of the month, in local time: setMonth on e.g. the 31st skips months, and toISOString is UTC.
+            const now = new Date();
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
             const monthName = d.toLocaleString('default', { month: 'short' });
 
             const inc = transactions
@@ -145,10 +147,10 @@ export const Dashboard = ({ accounts, transactions, budgets, onSyncGmail }: Dash
 
 
     // --- Handlers ---
-    const handleGenerateInsight = async () => {
+    const handleGenerateInsight = async (ask?: string) => {
         setLoadingInsight(true);
         try {
-            const result = await getFinancialInsights(transactions, totalNetWorth);
+            const result = await getFinancialInsights(transactions, totalNetWorth, ask);
             setInsight(result);
         } catch (e) { console.error(e) }
         setLoadingInsight(false);
@@ -164,36 +166,45 @@ export const Dashboard = ({ accounts, transactions, budgets, onSyncGmail }: Dash
         setSyncingGmail(false);
     };
 
+    const rangeLabel =
+        timeRange === 'monthly' ? 'this month' : timeRange === 'last_month' ? 'last month' : timeRange === 'yearly' ? 'this year' : timeRange === 'custom' && customMonth ? customMonth : 'all time';
+    // Budgets are monthly and per category, so only this month's spending in
+    // budgeted categories counts against them, whatever range is selected.
+    const budgetSpent = budgets.reduce((sum, b) => sum + (b.spent || 0), 0);
+    const budgetLeft = budgetLimit - budgetSpent;
+    const budgetUsed = budgetLimit > 0 ? Math.round((budgetSpent / budgetLimit) * 100) : null;
+
     return (
-        <div className="space-y-8 animate-in fade-in pb-10">
+        <div className="space-y-6 pb-10">
 
             {/* Header */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard</h1>
-                    <p className="text-slate-500 mt-1">Your financial health at a glance.</p>
+                    <h1 className="page-title">Overview</h1>
+                    <p className="page-sub">Where your money stands {rangeLabel}.</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                    <Select
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-44"><Select
                         value={timeRange}
                         onChange={(e) => {
                             setTimeRange(e.target.value);
                             if (e.target.value !== 'custom') setCustomMonth('');
                         }}
-                        className="w-48 bg-white"
+                        aria-label="Time range"
                     >
-                        <option value="monthly">This Month</option>
-                        <option value="last_month">Last Month</option>
-                        <option value="yearly">This Year</option>
-                        <option value="all">All Time</option>
-                        <option value="custom">Select Month</option>
-                    </Select>
+                        <option value="monthly">This month</option>
+                        <option value="last_month">Last month</option>
+                        <option value="yearly">This year</option>
+                        <option value="all">All time</option>
+                        <option value="custom">Select month</option>
+                    </Select></div>
 
                     {timeRange === 'custom' && (
                         <input
                             type="month"
-                            className="bg-white border border-gray-300 text-slate-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block p-2.5"
+                            aria-label="Month"
+                            className="h-9 bg-white border border-[var(--control)] text-sm rounded-md px-3 focus-ring"
                             value={customMonth}
                             onChange={(e) => setCustomMonth(e.target.value)}
                         />
@@ -203,99 +214,75 @@ export const Dashboard = ({ accounts, transactions, budgets, onSyncGmail }: Dash
                         variant="secondary"
                         onClick={handleGmailSync}
                         isLoading={syncingGmail}
-                        leftIcon={!syncingGmail && (gmailSynced ? <CheckCircle size={18} className="text-green-600" /> : <Mail size={18} />)}
+                        leftIcon={!syncingGmail && (gmailSynced ? <CheckCircle size={16} className="text-[var(--positive)]" /> : <Mail size={16} />)}
                     >
                         {gmailSynced ? 'Synced' : 'Sync Gmail'}
                     </Button>
 
-                    <Button
-                        variant="primary"
-                        className="bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white border-0 shadow-lg shadow-indigo-200"
-                        onClick={handleGenerateInsight}
-                        isLoading={loadingInsight}
-                        leftIcon={<Sparkles size={18} />}
-                    >
-                        AI Insights
+                    <Button variant="primary" onClick={() => handleGenerateInsight()} isLoading={loadingInsight} leftIcon={<Sparkles size={16} />}>
+                        Monthly read
                     </Button>
                 </div>
             </div>
 
-            {/* AI Insight Section */}
+            {/* AI insight */}
             {insight && (
-                <div className="bg-gradient-to-br from-indigo-50 to-violet-50 border border-indigo-100 p-6 rounded-2xl animate-scale-in shadow-sm">
-                    <div className="flex items-center gap-3 mb-3">
-                        <div className="p-2 bg-white rounded-lg shadow-sm text-indigo-600">
-                            <Sparkles size={20} />
-                        </div>
-                        <h3 className="font-semibold text-indigo-900 text-lg">AI Financial Analysis</h3>
-                    </div>
-                    <div className="prose prose-indigo prose-sm max-w-none text-indigo-800/90 leading-relaxed">
+                <div className="bg-white rounded-lg border-l-[3px] border-l-[var(--data)] p-6 animate-scale-in">
+                    <h3 className="font-display text-xl mb-3">What the numbers say</h3>
+                    <div className="prose prose-sm max-w-none text-[var(--text)] leading-relaxed">
                         <ReactMarkdown>{insight}</ReactMarkdown>
                     </div>
+                    <form
+                        className="flex gap-2 mt-5"
+                        onSubmit={(e) => { e.preventDefault(); if (question.trim()) handleGenerateInsight(question.trim()); }}
+                    >
+                        <input
+                            value={question}
+                            onChange={(e) => setQuestion(e.target.value)}
+                            maxLength={500}
+                            aria-label="Ask a question about your money"
+                            placeholder="Ask about your spending, e.g. what was my biggest expense?"
+                            className="flex-1 h-9 px-3 rounded-md border border-[var(--control)] bg-white text-sm focus-ring"
+                        />
+                        <Button type="submit" variant="secondary" isLoading={loadingInsight} disabled={!question.trim()}>Ask</Button>
+                    </form>
                 </div>
             )}
 
-            {/* KPI Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <KPICard
-                    title="Total Net Worth"
-                    value={totalNetWorth}
-                    icon={<Wallet size={24} />}
-                    trend="+2.5%"
-                    trendUp={true}
-                    className="hover:shadow-md transition-shadow"
-                />
-                <KPICard
-                    title="Income"
-                    value={totalIncome}
-                    icon={<TrendingUp size={24} />}
-                    trend={timeRange === 'monthly' ? "vs last month" : ""}
-                    trendUp={true}
-                    className="hover:shadow-md transition-shadow"
-                />
-                <KPICard
-                    title="Expenses"
-                    value={totalExpense}
-                    icon={<TrendingDown size={24} />}
-                    trend={`${savingsRate.toFixed(1)}% savings rate`}
-                    trendUp={savingsRate > 20}
-                    className="hover:shadow-md transition-shadow"
-                />
-                <KPICard
-                    title="Budget Limit"
-                    value={budgetLimit}
-                    icon={<DollarSign size={24} />}
-                    subValue={`Left: ₹${Math.max(0, budgetLimit - totalExpense).toLocaleString()}`}
-                    trend={`${Math.round((totalExpense / budgetLimit) * 100)}% used`}
-                    trendUp={totalExpense < budgetLimit}
-                    className="hover:shadow-md transition-shadow"
-                />
-            </div>
-
-            {/* Main Charts Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Spending Trend - Takes up 2 columns */}
-                <SpendingChart data={spendingTrendData} />
-
-                {/* Upcoming Bills - Takes up 1 column */}
-                <div className="lg:col-span-1 h-full">
-                    <UpcomingBillsWidget />
+            {/* The strip: balances and the period's totals */}
+            <Card>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 sm:divide-x divide-[var(--line)] max-sm:divide-y stagger">
+                    <KPICard title="Net worth" value={totalNetWorth} subValue={`${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'}`} />
+                    <KPICard title="Income" value={totalIncome} subValue={rangeLabel} />
+                    <KPICard
+                        title="Expenses"
+                        value={totalExpense}
+                        trend={totalIncome > 0 ? `${savingsRate.toFixed(0)}% of income saved` : undefined}
+                        trendUp={totalIncome > 0 ? savingsRate >= 20 : undefined}
+                    />
+                    <KPICard
+                        title="Budget left"
+                        value={budgetLimit > 0 ? Math.max(0, budgetLeft) : 0}
+                        trend={budgetUsed !== null ? (budgetLeft < 0 ? `₹${Math.abs(budgetLeft).toLocaleString('en-IN', { maximumFractionDigits: 0 })} over the limit` : `${budgetUsed}% used`) : undefined}
+                        trendUp={budgetUsed !== null ? budgetLeft >= 0 : undefined}
+                        subValue={budgetLimit > 0 ? `of ₹${budgetLimit.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : 'No budgets set'}
+                    />
                 </div>
+            </Card>
+
+            {/* Main charts */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <SpendingChart data={spendingTrendData} />
+                <CategoryBreakdown data={categoryData} totalExpense={totalExpense} />
             </div>
 
-            {/* Secondary Charts Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Secondary */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <IncomeExpenseChart data={incomeVsExpenseData} />
-                <CategoryBreakdown
-                    data={categoryData}
-                    totalExpense={totalExpense}
-                />
-            </div>
-
-            {/* Bottom Section: Savings */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                <SavingsWidget />
-                {/* Potential space for "Recent Transactions" list widget here if needed */}
+                <div className="lg:col-span-1 grid gap-6 content-start">
+                    <UpcomingBillsWidget />
+                    <SavingsWidget />
+                </div>
             </div>
 
         </div>

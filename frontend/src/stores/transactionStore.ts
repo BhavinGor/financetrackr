@@ -25,7 +25,7 @@ interface TransactionState {
   addTransactionWithExt: (
     tx: Transaction,
     fuelData?: { vehicleId: string; liters: number; mileage?: number },
-    investmentData?: { investmentType: string; assetName: string; quantity?: number; pricePerUnit?: number }
+    investmentData?: { investmentType: string; assetName: string; quantity?: number; pricePerUnit?: number; currentValue?: number }
   ) => Promise<string>;
   addFuelLog: (log: any, defaultAccountId: string) => Promise<void>;
   addInvestment: (inv: any, defaultAccountId: string) => Promise<void>;
@@ -50,7 +50,8 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     }
   },
 
-  addTransaction: async (tx: Transaction) => {
+  addTransaction: async (input: Transaction) => {
+    const tx = { ...input, id: input.id || generateId('tx') };
     set((s) => ({ transactions: [tx, ...s.transactions] }));
     try {
       const id = await addTransactionToDb(tx);
@@ -89,6 +90,10 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       const fuelTxs = await fetchAllFuelTransactions();
       set({ fuelLogs: fuelTxs });
     }
+    if (investmentData) {
+      const invTxs = await fetchAllInvestmentTransactions();
+      set({ investments: invTxs });
+    }
     return id;
   },
 
@@ -126,6 +131,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       assetName: inv.name,
       quantity: inv.quantity,
       pricePerUnit: inv.quantity ? inv.investedAmount / inv.quantity : undefined,
+      currentValue: inv.currentValue,
     });
   },
 }));

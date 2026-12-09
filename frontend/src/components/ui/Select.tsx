@@ -19,7 +19,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         return (
             <div className="w-full">
                 {label && (
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                    <label className="block text-sm font-medium text-[var(--text)] mb-1.5">
                         {label}
                     </label>
                 )}
@@ -27,10 +27,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                     <select
                         ref={ref}
                         className={`
-              w-full appearance-none rounded-lg border bg-white px-3 py-2 text-sm transition-colors focus-ring pr-10
+              w-full appearance-none h-9 rounded-md border bg-white px-3 text-sm text-[var(--text)] transition-colors focus-ring pr-10
               ${error
                                 ? 'border-red-300 focus:border-red-500 focus:ring-red-200'
-                                : 'border-slate-200 focus:border-primary-500 hover:border-slate-300'
+                                : 'border-slate-200 focus:border-[var(--ink)] border-[var(--control)] hover:border-slate-400'
                             }
               ${props.disabled ? 'bg-slate-50 text-slate-500 cursor-not-allowed' : ''}
               ${className}

@@ -2,6 +2,8 @@
 // For production, consider using pdf.js or a backend API for PDF parsing.
 
 // PDF parsing using Python backend API
+import { authHeaders } from '../supabase/client';
+
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const PDF_API_URL = `${API_BASE}/api/pdf/parse`;
 
@@ -22,6 +24,7 @@ export const parsePdfFile = async (file: File, password?: string): Promise<any> 
 
         const response = await fetch(PDF_API_URL, {
             method: 'POST',
+            headers: await authHeaders(),
             body: formData,
         });
 

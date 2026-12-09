@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card } from '../../../components/ui/Card';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
@@ -186,50 +186,30 @@ export const TransactionCard = ({
         }).format(amount);
     };
 
-    // Get category color
-    const getCategoryColor = (category: string) => {
-        const colors: Record<string, string> = {
-            'Food': 'bg-orange-100 text-orange-700',
-            'Groceries': 'bg-green-100 text-green-700',
-            'Transport': 'bg-blue-100 text-blue-700',
-            'Fuel': 'bg-purple-100 text-purple-700',
-            'Entertainment': 'bg-pink-100 text-pink-700',
-            'Utilities': 'bg-cyan-100 text-cyan-700',
-            'Shopping': 'bg-yellow-100 text-yellow-700',
-            'Investment': 'bg-indigo-100 text-indigo-700',
-            'Savings': 'bg-teal-100 text-teal-700',
-        };
-        return colors[category] || 'bg-slate-100 text-slate-700';
-    };
-
     return (
-        <div className={`bg-white rounded-xl border transition-all ${isDirty ? 'border-blue-300 shadow-sm' : 'border-slate-200'
-            } hover:shadow-md mb-4`}>
+        <div className={`bg-white rounded-lg border transition-colors ${isDirty ? 'border-[var(--ink)]' : 'border-transparent hover:border-[var(--line)]'}`}>
             {/* Layer 1: Compact Header */}
             <div
-                className="p-4 flex items-center gap-4 cursor-pointer"
+                className="p-4 flex flex-wrap items-center gap-x-4 gap-y-2 cursor-pointer"
                 onClick={handleToggleExpand}
             >
                 {/* Date */}
-                <div className="text-sm text-slate-500 w-24 flex-shrink-0">
+                <div className="text-sm text-[var(--muted)] w-24 flex-shrink-0 tabular-nums">
                     {formatDate(transaction.date)}
                 </div>
 
                 {/* Description */}
-                <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-slate-900 truncate">
+                <div className="flex-1 min-w-[10rem]">
+                    <div className="text-sm font-medium text-[var(--text)] truncate">
                         {transaction.description}
                     </div>
                 </div>
 
                 {/* Category Pill */}
-                <div className={`px-3 py-1 rounded-full text-xs font-medium ${getCategoryColor(transaction.category)}`}>
-                    {transaction.category}
-                </div>
+                <Badge variant="secondary" size="sm">{transaction.category}</Badge>
 
                 {/* Amount */}
-                <div className={`text-lg font-bold ${transaction.type === TransactionType.INCOME ? 'text-green-600' : 'text-slate-900'
-                    }`}>
+                <div className={`text-base font-semibold tabular-nums ${transaction.type === TransactionType.INCOME ? 'text-[var(--positive)]' : 'text-[var(--text)]'}`}>
                     {transaction.type === TransactionType.INCOME ? '+' : '-'}{formatAmount(transaction.amount)}
                 </div>
 
@@ -237,15 +217,17 @@ export const TransactionCard = ({
                 <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                     <button
                         onClick={() => onDelete(transaction.id)}
-                        className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                        className="p-2 text-[var(--muted)] hover:text-[var(--negative)] hover:bg-[var(--raised)] rounded-lg transition-colors focus-ring"
                         title="Delete"
+                        aria-label="Delete transaction"
                     >
                         <Trash2 size={16} />
                     </button>
                     <button
                         onClick={handleToggleExpand}
-                        className={`p-2 rounded-lg transition-colors ${isExpanded ? 'text-blue-600 bg-blue-50' : 'text-slate-400 hover:bg-slate-100'
-                            }`}
+                        aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
+                        aria-expanded={isExpanded}
+                        className={`p-2 rounded-lg transition-colors focus-ring ${isExpanded ? 'text-[var(--text)] bg-[var(--raised)]' : 'text-[var(--muted)] hover:bg-[var(--raised)]'}`}
                     >
                         {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                     </button>
@@ -253,58 +235,56 @@ export const TransactionCard = ({
 
                 {/* Dirty indicator */}
                 {isDirty && (
-                    <div className="w-2 h-2 rounded-full bg-blue-500" title="Unsaved changes" />
+                    <div className="w-2 h-2 rounded-full bg-[var(--ink)]" title="Unsaved changes" />
                 )}
             </div>
 
             {/* Layer 2 & 3: Expanded Content */}
             {isExpanded && (
-                <div className="px-4 pb-4 pt-0 border-t border-slate-100">
+                <div className="px-4 pb-4 pt-0 border-t border-[var(--line)]">
                     <div className="pt-6 grid gap-4">
                         {/* Description */}
                         <div>
-                            <label className="block text-xs font-medium text-slate-700 mb-2">
+                            <label className="block text-[13px] font-medium text-[var(--text)] mb-2">
                                 Description *
                             </label>
                             <textarea
                                 value={editedTransaction.description}
                                 onChange={(e) => handleFieldChange('description', e.target.value)}
-                                className={`w-full px-3 py-2 border rounded-lg text-sm ${validationErrors.description ? 'border-red-300' : 'border-slate-300'
-                                    } focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
+                                className={`w-full px-3 py-2 border rounded-lg text-sm ${validationErrors.description ? 'border-[var(--negative)]' : 'border-[var(--control)]'} bg-white focus-ring`}
                                 rows={2}
                             />
                             {validationErrors.description && (
-                                <p className="mt-1 text-xs text-red-600">{validationErrors.description}</p>
+                                <p className="mt-1 text-[13px] text-[var(--negative)]">{validationErrors.description}</p>
                             )}
                         </div>
 
                         {/* Amount & Type */}
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-2">
+                                <label className="block text-[13px] font-medium text-[var(--text)] mb-2">
                                     Amount *
                                 </label>
                                 <input
                                     type="number"
                                     value={editedTransaction.amount}
                                     onChange={(e) => handleFieldChange('amount', parseFloat(e.target.value) || 0)}
-                                    className={`w-full px-3 py-2 border rounded-lg text-sm ${validationErrors.amount ? 'border-red-300' : 'border-slate-300'
-                                        } focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
+                                    className={`w-full px-3 py-2 border rounded-lg text-sm ${validationErrors.amount ? 'border-[var(--negative)]' : 'border-[var(--control)]'} bg-white focus-ring`}
                                     step="0.01"
                                 />
                                 {validationErrors.amount && (
-                                    <p className="mt-1 text-xs text-red-600">{validationErrors.amount}</p>
+                                    <p className="mt-1 text-[13px] text-[var(--negative)]">{validationErrors.amount}</p>
                                 )}
                             </div>
 
                             <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-2">
+                                <label className="block text-[13px] font-medium text-[var(--text)] mb-2">
                                     Type
                                 </label>
                                 <select
                                     value={editedTransaction.type}
                                     onChange={(e) => handleFieldChange('type', e.target.value as TransactionType)}
-                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                 >
                                     <option value={TransactionType.EXPENSE}>Expense</option>
                                     <option value={TransactionType.INCOME}>Income</option>
@@ -315,7 +295,7 @@ export const TransactionCard = ({
                         {/* Category & Account */}
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-2">
+                                <label className="block text-[13px] font-medium text-[var(--text)] mb-2">
                                     Category
                                 </label>
                                 {isAddingCategory ? (
@@ -323,21 +303,21 @@ export const TransactionCard = ({
                                         <input
                                             value={newCategoryName}
                                             onChange={(e) => setNewCategoryName(e.target.value)}
-                                            placeholder="New Category Name"
-                                            className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                            placeholder="New category name"
+                                            className="flex-1 px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                             autoFocus
                                         />
                                         <button
                                             type="button"
                                             onClick={handleAddCategory}
-                                            className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                            className="px-3 py-2 bg-[var(--ink)] text-white rounded-lg hover:bg-black transition-colors focus-ring" aria-label="Save category"
                                         >
                                             <Check size={16} />
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setIsAddingCategory(false)}
-                                            className="px-2 py-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                                            className="px-2 py-2 text-[var(--muted)] hover:bg-[var(--raised)] rounded-lg transition-colors focus-ring" aria-label="Cancel new category"
                                         >
                                             <X size={16} />
                                         </button>
@@ -349,65 +329,68 @@ export const TransactionCard = ({
                                             if (e.target.value === '__NEW__') setIsAddingCategory(true);
                                             else handleFieldChange('category', e.target.value);
                                         }}
-                                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                        className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                     >
-                                        {availableCategories.map(cat => (
+                                        {/* Keep the saved category selectable even if it is not in the list (e.g. Investment). */}
+                                        {(availableCategories.includes(editedTransaction.category as string) || !editedTransaction.category
+                                            ? availableCategories
+                                            : [editedTransaction.category as string, ...availableCategories]
+                                        ).map(cat => (
                                             <option key={cat} value={cat}>{cat}</option>
                                         ))}
-                                        <option value="__NEW__" className="font-semibold text-primary-600">+ New Category</option>
+                                        <option value="__NEW__" className="font-semibold text-primary-600">+ New category</option>
                                     </select>
                                 )}
                             </div>
 
                             <div>
-                                <label className="block text-xs font-medium text-slate-700 mb-2">
+                                <label className="block text-[13px] font-medium text-[var(--text)] mb-2">
                                     Account *
                                 </label>
                                 <select
                                     value={editedTransaction.accountId}
                                     onChange={(e) => handleFieldChange('accountId', e.target.value)}
-                                    className={`w-full px-3 py-2 border rounded-lg text-sm ${validationErrors.account ? 'border-red-300' : 'border-slate-300'
-                                        } focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
+                                    className={`w-full px-3 py-2 border rounded-lg text-sm ${validationErrors.account ? 'border-[var(--negative)]' : 'border-[var(--control)]'} bg-white focus-ring`}
                                 >
-                                    <option value="">Select Account</option>
+                                    <option value="">Select account</option>
                                     {accounts.map(acc => (
                                         <option key={acc.id} value={acc.id}>{acc.name}</option>
                                     ))}
                                 </select>
                                 {validationErrors.account && (
-                                    <p className="mt-1 text-xs text-red-600">{validationErrors.account}</p>
+                                    <p className="mt-1 text-[13px] text-[var(--negative)]">{validationErrors.account}</p>
                                 )}
                             </div>
                         </div>
 
                         {/* Notes */}
                         <div>
-                            <label className="block text-xs font-medium text-slate-700 mb-2">
+                            <label className="block text-[13px] font-medium text-[var(--text)] mb-2">
                                 Notes
                             </label>
                             <textarea
                                 value={editedTransaction.notes || ''}
                                 onChange={(e) => handleFieldChange('notes', e.target.value)}
-                                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                 rows={2}
-                                placeholder="Optional notes..."
+                                placeholder="Optional notes"
                             />
                         </div>
 
                         {/* Layer 3: Conditional Sections */}
                         {editedTransaction.category === 'Fuel' && (
-                            <div className="mt-2 p-4 bg-orange-50 rounded-lg border border-orange-100">
-                                <h4 className="text-sm font-semibold text-orange-800 mb-3">Vehicle Expense Details</h4>
+                            <div className="mt-2 p-4 bg-[var(--ground)] rounded-lg">
+                                <h4 className="text-sm font-medium text-[var(--text)] mb-3">Vehicle expense details</h4>
                                 <div className="grid gap-3">
                                     <div>
-                                        <label className="block text-xs font-medium text-slate-700 mb-1.5">Vehicle</label>
+                                        <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Vehicle</label>
                                         <div className="flex gap-2">
                                             <select
                                                 value={editedTransaction.metadata?.vehicleId || ''}
                                                 onChange={(e) => { handleMetadataChange('vehicleId', e.target.value); setShowVehicleForm(false); }}
-                                                className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                                className="flex-1 px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                             >
-                                                <option value="">-- Select Vehicle --</option>
+                                                <option value="">Select vehicle</option>
                                                 {storeVehicles.map(v => (
                                                     <option key={v.id} value={v.id}>{v.name}</option>
                                                 ))}
@@ -415,7 +398,7 @@ export const TransactionCard = ({
                                             <button
                                                 type="button"
                                                 onClick={() => setShowVehicleForm(f => !f)}
-                                                className="px-3 py-2 text-xs font-medium text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-100 transition-colors flex items-center gap-1"
+                                                className="px-3 py-2 text-[13px] font-medium text-[var(--text)] border border-[var(--control)] bg-white rounded-lg hover:bg-[var(--raised)] transition-colors flex items-center gap-1 focus-ring"
                                             >
                                                 <Plus size={13} /> Add
                                             </button>
@@ -423,32 +406,32 @@ export const TransactionCard = ({
                                     </div>
 
                                     {showVehicleForm && (
-                                        <div className="bg-white border border-orange-200 rounded-lg p-3 space-y-2">
-                                            <p className="text-xs font-medium text-slate-600">Quick Add Vehicle</p>
+                                        <div className="bg-white rounded-lg p-3 space-y-2">
+                                            <p className="text-[13px] font-medium text-[var(--muted)]">Quick add vehicle</p>
                                             <div className="flex gap-2">
                                                 <input
                                                     autoFocus
                                                     value={newVehicleName}
                                                     onChange={(e) => setNewVehicleName(e.target.value)}
                                                     placeholder="Vehicle name (e.g. My Car)"
-                                                    className="flex-1 px-2 py-1.5 border border-slate-300 rounded-md text-sm focus:ring-1 focus:ring-orange-400"
+                                                    className="flex-1 px-2 py-1.5 border border-[var(--control)] rounded-md text-sm bg-white focus-ring"
                                                     onKeyDown={(e) => e.key === 'Enter' && handleCreateVehicle()}
                                                 />
                                                 <select
                                                     value={newVehicleType}
                                                     onChange={(e) => setNewVehicleType(e.target.value)}
-                                                    className="px-2 py-1.5 border border-slate-300 rounded-md text-sm focus:ring-1 focus:ring-orange-400"
+                                                    className="px-2 py-1.5 border border-[var(--control)] rounded-md text-sm bg-white focus-ring"
                                                 >
                                                     {['Car', 'Bike', 'Scooter', 'Truck', 'Other'].map(t => <option key={t}>{t}</option>)}
                                                 </select>
                                                 <button
                                                     onClick={handleCreateVehicle}
                                                     disabled={!newVehicleName.trim() || isCreatingVehicle}
-                                                    className="px-3 py-1.5 bg-orange-600 text-white rounded-md text-sm hover:bg-orange-700 disabled:opacity-50 flex items-center gap-1"
+                                                    className="px-3 py-1.5 bg-[var(--ink)] text-white rounded-md text-sm hover:bg-black disabled:opacity-50 flex items-center gap-1 focus-ring"
                                                 >
                                                     {isCreatingVehicle ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                                                 </button>
-                                                <button onClick={() => setShowVehicleForm(false)} className="px-2 py-1.5 text-slate-400 hover:text-slate-600">
+                                                <button onClick={() => setShowVehicleForm(false)} aria-label="Cancel" className="px-2 py-1.5 text-[var(--muted)] hover:bg-[var(--raised)] rounded-md focus-ring">
                                                     <X size={14} />
                                                 </button>
                                             </div>
@@ -457,14 +440,14 @@ export const TransactionCard = ({
 
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
-                                            <label className="block text-xs font-medium text-slate-700 mb-1.5">Liters</label>
+                                            <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Liters</label>
                                             <input type="number" value={editedTransaction.metadata?.liters || ''} onChange={(e) => handleMetadataChange('liters', e.target.value)}
-                                                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent" step="0.1" placeholder="Optional" />
+                                                className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring" step="0.1" placeholder="Optional" />
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-medium text-slate-700 mb-1.5">Odometer (km)</label>
+                                            <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Odometer (km)</label>
                                             <input type="number" value={editedTransaction.metadata?.odometer || ''} onChange={(e) => handleMetadataChange('odometer', e.target.value)}
-                                                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Optional" />
+                                                className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring" placeholder="Optional" />
                                         </div>
                                     </div>
                                 </div>
@@ -472,37 +455,37 @@ export const TransactionCard = ({
                         )}
 
                         {(editedTransaction.category === 'Investment' || editedTransaction.category === 'Savings') && (
-                            <div className="mt-2 p-4 bg-purple-50 rounded-lg border border-purple-100">
-                                <h4 className="text-sm font-semibold text-purple-800 mb-3">Investment Details</h4>
+                            <div className="mt-2 p-4 bg-[var(--ground)] rounded-lg">
+                                <h4 className="text-sm font-medium text-[var(--text)] mb-3">Investment details</h4>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="col-span-2">
-                                        <label className="block text-xs font-medium text-slate-700 mb-1.5">Asset / Investment Name</label>
+                                        <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Asset or investment name</label>
                                         <input
                                             type="text"
                                             value={editedTransaction.metadata?.assetName || ''}
                                             onChange={(e) => handleMetadataChange('assetName', e.target.value)}
                                             placeholder="e.g. HDFC Nifty 50 Fund, SBI FD"
-                                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-purple-400 focus:border-transparent"
+                                            className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-medium text-slate-700 mb-1.5">Investment Type</label>
+                                        <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Investment type</label>
                                         <select
                                             value={editedTransaction.metadata?.investmentType || InvestmentType.OTHER}
                                             onChange={(e) => handleMetadataChange('investmentType', e.target.value)}
-                                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-purple-400 focus:border-transparent"
+                                            className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                         >
                                             {Object.values(InvestmentType).map(t => <option key={t} value={t}>{t}</option>)}
                                         </select>
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-medium text-slate-700 mb-1.5">Units / Qty (Optional)</label>
+                                        <label className="block text-[13px] font-medium text-[var(--text)] mb-1.5">Units (optional)</label>
                                         <input
                                             type="number"
                                             value={editedTransaction.metadata?.units || ''}
                                             onChange={(e) => handleMetadataChange('units', e.target.value)}
                                             placeholder="0.00"
-                                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-purple-400 focus:border-transparent"
+                                            className="w-full px-3 py-2 border border-[var(--control)] rounded-lg text-sm bg-white focus-ring"
                                             step="0.001"
                                         />
                                     </div>
@@ -511,10 +494,10 @@ export const TransactionCard = ({
                         )}
 
                         {/* Save/Cancel Actions */}
-                        <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-slate-100">
+                        <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-[var(--line)]">
                             <button
                                 onClick={handleCancel}
-                                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+                                className="px-4 py-2 text-sm font-medium text-[var(--text)] bg-white border border-[var(--control)] rounded-lg hover:bg-[var(--raised)] transition-colors focus-ring"
                             >
                                 <X size={16} className="inline mr-1" />
                                 Cancel
@@ -522,13 +505,13 @@ export const TransactionCard = ({
                             <button
                                 onClick={handleSave}
                                 disabled={!canSave}
-                                className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${canSave
-                                    ? 'bg-blue-600 text-white hover:bg-blue-700'
-                                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors focus-ring ${canSave
+                                    ? 'bg-[var(--ink)] text-white hover:bg-black'
+                                    : 'bg-[var(--raised)] text-[var(--muted)] cursor-not-allowed'
                                     }`}
                             >
                                 <Save size={16} className="inline mr-1" />
-                                Save Changes
+                                Save changes
                             </button>
                         </div>
                     </div>

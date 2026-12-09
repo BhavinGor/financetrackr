@@ -10,7 +10,7 @@ interface CardProps {
 export const Card = ({ children, className = '', onClick, hoverEffect = false }: CardProps) => {
     return (
         <div
-            className={`bg-white rounded-xl shadow-soft border border-slate-100 overflow-hidden ${hoverEffect ? 'card-hover cursor-pointer' : ''} ${className}`}
+            className={`bg-white rounded-lg border border-[var(--line)] overflow-hidden ${hoverEffect ? 'card-hover cursor-pointer' : ''} ${className}`}
             onClick={onClick}
         >
             {children}
@@ -19,13 +19,13 @@ export const Card = ({ children, className = '', onClick, hoverEffect = false }:
 };
 
 export const CardHeader = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
-    <div className={`px-6 py-4 border-b border-slate-50 ${className}`}>
+    <div className={`px-6 pt-5 pb-1 ${className}`}>
         {children}
     </div>
 );
 
 export const CardTitle = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
-    <h3 className={`text-lg font-semibold text-slate-800 ${className}`}>
+    <h3 className={`font-display text-xl font-normal tracking-[-0.01em] text-[var(--text)] ${className}`}>
         {children}
     </h3>
 );
@@ -37,7 +37,7 @@ export const CardContent = ({ children, className = '' }: { children: React.Reac
 );
 
 export const CardFooter = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
-    <div className={`px-6 py-4 bg-slate-50 border-t border-slate-100 ${className}`}>
+    <div className={`px-6 py-4 bg-[var(--ground)] ${className}`}>
         {children}
     </div>
 );

@@ -8,112 +8,147 @@ import {
     Target,
     LogOut,
     Settings,
-    ChevronRight
+    Menu,
+    X,
 } from 'lucide-react';
 import { ViewState } from '../../types';
 import { useAuthStore } from '../../stores/authStore';
+import { Mark, Wordmark } from '../brand/Mark';
 
 interface SidebarProps {
     currentView: ViewState;
     onViewChange: (view: ViewState) => void;
     onLogout: () => void;
     isOpen?: boolean;
+    onClose?: () => void;
 }
 
-export const Sidebar = ({ currentView, onViewChange, onLogout, isOpen = true }: SidebarProps) => {
-    const { session } = useAuthStore();
-    const user = session?.user;
-    const email = user?.email || 'user@example.com';
-    const initials = email.substring(0, 2).toUpperCase();
+type NavItem = { id: ViewState; label: string; icon: React.ReactNode };
 
-    const menuItems: { id: ViewState; label: string; icon: React.ReactNode }[] = [
-        { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-        { id: 'transactions', label: 'Transactions', icon: <ReceiptIndianRupee size={20} /> },
-        { id: 'accounts', label: 'Accounts', icon: <WalletCards size={20} /> },
-        { id: 'budget', label: 'Budget', icon: <PiggyBank size={20} /> },
-        { id: 'savings', label: 'Savings & Goals', icon: <Target size={20} /> },
-        { id: 'vehicles', label: 'Vehicles', icon: <Car size={20} /> },
-    ];
+const groups: { label?: string; items: NavItem[] }[] = [
+    { items: [{ id: 'dashboard', label: 'Overview', icon: <LayoutDashboard size={17} strokeWidth={1.6} /> }] },
+    {
+        label: 'Money',
+        items: [
+            { id: 'transactions', label: 'Transactions', icon: <ReceiptIndianRupee size={17} strokeWidth={1.6} /> },
+            { id: 'accounts', label: 'Accounts', icon: <WalletCards size={17} strokeWidth={1.6} /> },
+            { id: 'budget', label: 'Budget', icon: <PiggyBank size={17} strokeWidth={1.6} /> },
+        ],
+    },
+    {
+        label: 'Growth and goals',
+        items: [
+            { id: 'savings', label: 'Savings and goals', icon: <Target size={17} strokeWidth={1.6} /> },
+            { id: 'vehicles', label: 'Vehicles', icon: <Car size={17} strokeWidth={1.6} /> },
+        ],
+    },
+];
+
+const titles: Record<string, string> = {
+    dashboard: 'Overview',
+    transactions: 'Transactions',
+    accounts: 'Accounts',
+    budget: 'Budget',
+    savings: 'Savings and goals',
+    vehicles: 'Vehicles',
+    settings: 'Settings',
+    profile: 'Settings',
+};
+
+export const MobileBar = ({ currentView, onOpen }: { currentView: ViewState; onOpen: () => void }) => (
+    <div className="md:hidden sticky top-0 z-30 h-12 px-4 flex items-center justify-between bg-[var(--soot)] text-white">
+        <div className="flex items-center gap-2.5">
+            <Mark size={22} />
+            <span className="font-display text-lg tracking-[-0.01em]">{titles[currentView] ?? 'FinanceTrackr'}</span>
+        </div>
+        <button onClick={onOpen} aria-label="Open menu" className="p-2 -mr-2 text-white/80 hover:text-white">
+            <Menu size={20} />
+        </button>
+    </div>
+);
+
+export const Sidebar = ({ currentView, onViewChange, onLogout, isOpen = true, onClose }: SidebarProps) => {
+    const { session } = useAuthStore();
+    const email = session?.user?.email || 'user@example.com';
+    const name = (session?.user?.user_metadata?.full_name as string | undefined) || email.split('@')[0];
+
+    const go = (view: ViewState) => {
+        onViewChange(view);
+        onClose?.();
+    };
+
+    const itemClass = (active: boolean) =>
+        `w-full flex items-center gap-3 h-9 px-3 rounded-md text-sm transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] ${
+            active ? 'bg-white/10 text-white' : 'text-[#a7abb3] hover:text-white hover:bg-white/5'
+        }`;
 
     return (
-        <div className={`
-      fixed md:static inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 
-      transform transition-transform duration-300 ease-in-out flex flex-col
-      ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-    `}>
-            {/* Logo Area */}
-            <div className="h-16 flex items-center px-6 border-b border-slate-100">
-                <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center text-white mr-3 shadow-md shadow-primary-200">
-                    <ReceiptIndianRupee size={18} strokeWidth={2.5} />
+        <>
+            {isOpen && <div className="md:hidden fixed inset-0 z-30 bg-black/60" onClick={onClose} aria-hidden="true" />}
+            <aside
+                className={`fixed md:static inset-y-0 left-0 z-40 w-[248px] flex-shrink-0 bg-[var(--soot)] text-white flex flex-col transition-transform duration-300 ease-out ${
+                    isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+                }`}
+            >
+                <div className="h-16 flex items-center justify-between pl-5 pr-3">
+                    <div className="flex items-center gap-3">
+                        <Mark size={28} />
+                        <Wordmark className="text-white text-[21px]" />
+                    </div>
+                    <button onClick={onClose} aria-label="Close menu" className="md:hidden p-2 text-white/70 hover:text-white">
+                        <X size={18} />
+                    </button>
                 </div>
-                <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600">
-                    Finance<span className="text-primary-600">Trackr</span>
-                </span>
-            </div>
 
-            {/* Navigation */}
-            <div className="flex-1 py-6 px-3 space-y-1 overflow-y-auto">
-                <p className="px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Main Menu</p>
+                <nav className="flex-1 px-3 pt-4 overflow-y-auto" aria-label="Main">
+                    {groups.map((g, i) => (
+                        <div key={i} className={i === 0 ? '' : 'mt-7'}>
+                            {g.label && <p className="px-3 mb-2 text-[13px] text-[#9096a2]">{g.label}</p>}
+                            <div className="space-y-0.5">
+                                {g.items.map((item) => {
+                                    const active = currentView === item.id;
+                                    return (
+                                        <button
+                                            key={item.id}
+                                            onClick={() => go(item.id)}
+                                            aria-current={active ? 'page' : undefined}
+                                            className={itemClass(active)}
+                                        >
+                                            <span className={active ? 'text-[var(--lime)]' : ''}>{item.icon}</span>
+                                            <span>{item.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ))}
+                </nav>
 
-                {menuItems.map((item) => {
-                    const isActive = currentView === item.id;
-                    return (
-                        <button
-                            key={item.id}
-                            onClick={() => onViewChange(item.id)}
-                            className={`
-                w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group relative
-                ${isActive
-                                    ? 'bg-primary-50 text-primary-700'
-                                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                                }
-              `}
-                        >
-                            <span className={`transition-colors ${isActive ? 'text-primary-600' : 'text-slate-400 group-hover:text-slate-600'}`}>
-                                {item.icon}
-                            </span>
-                            <span>{item.label}</span>
-
-                            {isActive && (
-                                <div className="absolute right-2 w-1.5 h-1.5 rounded-full bg-primary-600 shadow-[0_0_8px_rgba(37,99,235,0.5)]" />
-                            )}
-                        </button>
-                    );
-                })}
-            </div>
-
-            {/* Bottom Actions */}
-            <div className="p-4 border-t border-slate-100 space-y-1">
-                <button
-                    onClick={() => onViewChange('profile')}
-                    className={`
-            w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all
-            ${currentView === 'profile' ? 'bg-primary-50 text-primary-700' : 'text-slate-600 hover:bg-slate-50'}
-          `}
-                >
-                    <Settings size={20} className="text-slate-400" />
-                    <span>Settings</span>
-                </button>
-
-                <button
-                    onClick={onLogout}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-all"
-                >
-                    <LogOut size={20} className="opacity-70" />
-                    <span>Logout</span>
-                </button>
-            </div>
-
-            {/* User Profile Snippet */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white text-xs font-bold shadow-sm">
-                    {initials}
+                <div className="px-3 pb-3 space-y-0.5">
+                    <button
+                        onClick={() => go('settings')}
+                        aria-current={currentView === 'settings' || currentView === 'profile' ? 'page' : undefined}
+                        className={itemClass(currentView === 'settings' || currentView === 'profile')}
+                    >
+                        <Settings size={17} strokeWidth={1.6} />
+                        <span>Settings</span>
+                    </button>
+                    <button onClick={onLogout} className={itemClass(false)}>
+                        <LogOut size={17} strokeWidth={1.6} />
+                        <span>Sign out</span>
+                    </button>
                 </div>
-                <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-slate-800 truncate">{email.split('@')[0]}</p>
-                    <p className="text-xs text-slate-500 truncate">{email}</p>
+
+                <div className="mx-3 mb-4 mt-1 flex items-center gap-3 rounded-md bg-white/5 p-3">
+                    <div className="w-8 h-8 rounded-full bg-[var(--lime)] text-[var(--soot)] flex items-center justify-center text-[13px] font-semibold">
+                        {name.substring(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-sm text-white truncate">{name}</p>
+                        <p className="text-[13px] text-[#8b909b] truncate">{email}</p>
+                    </div>
                 </div>
-            </div>
-        </div>
+            </aside>
+        </>
     );
 };
